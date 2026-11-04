@@ -1,0 +1,37 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { color-scheme: dark; }
+body {
+  margin: 0; color: #e6f4f7; font-family: "Manrope", system-ui, sans-serif;
+  background: #04141c; min-height: 100vh;
+}
+/* Slow drifting light behind the glass panels */
+body::before, body::after {
+  content: ""; position: fixed; z-index: -1; border-radius: 50%; filter: blur(110px); opacity: .55;
+  animation: drift 26s ease-in-out infinite alternate;
+}
+body::before { width: 560px; height: 560px; background: #0e7490; top: -140px; left: -120px; }
+body::after { width: 620px; height: 620px; background: #1d4ed8; bottom: -200px; right: -160px; animation-delay: -9s; opacity: .4; }
+@keyframes drift { to { transform: translate(90px, 60px) scale(1.12); } }
+
+.glass {
+  background: linear-gradient(145deg, rgba(255,255,255,.10), rgba(255,255,255,.04));
+  backdrop-filter: blur(18px) saturate(140%); -webkit-backdrop-filter: blur(18px) saturate(140%);
+  border: 1px solid rgba(255,255,255,.14); border-radius: 22px;
+  box-shadow: 0 10px 40px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.12);
+}
+.btn { @apply rounded-xl px-4 py-2 text-sm font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300; }
+.scroll-thin::-webkit-scrollbar { height: 6px; width: 6px; }
+.scroll-thin::-webkit-scrollbar-thumb { background: rgba(255,255,255,.2); border-radius: 6px; }
+
+/* Water gauge waves */
+@keyframes wave { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.wave-a { animation: wave 7s linear infinite; }
+.wave-b { animation: wave 11s linear infinite reverse; opacity: .55; }
+@keyframes pulse-ring { 0% { box-shadow: 0 0 0 0 var(--ring); } 100% { box-shadow: 0 0 0 16px transparent; } }
+.live-dot { animation: pulse-ring 1.8s infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .wave-a, .wave-b, .live-dot, body::before, body::after { animation: none; }
+}

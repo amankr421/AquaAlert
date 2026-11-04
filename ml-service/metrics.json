@@ -1,0 +1,53 @@
+{
+  "accuracy": 88.89,
+  "macro_f1": 0.562,
+  "labels": [
+    "Good",
+    "Moderate",
+    "Poor"
+  ],
+  "confusion_matrix": [
+    [
+      0,
+      2,
+      0
+    ],
+    [
+      1,
+      14,
+      1
+    ],
+    [
+      0,
+      6,
+      66
+    ]
+  ],
+  "per_class": {
+    "Good": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1-score": 0.0,
+      "support": 2
+    },
+    "Moderate": {
+      "precision": 0.636,
+      "recall": 0.875,
+      "f1-score": 0.737,
+      "support": 16
+    },
+    "Poor": {
+      "precision": 0.985,
+      "recall": 0.917,
+      "f1-score": 0.95,
+      "support": 72
+    }
+  },
+  "train_size": 360,
+  "test_size": 90,
+  "class_distribution": {
+    "Poor": 358,
+    "Moderate": 82,
+    "Good": 10
+  }
+}
