@@ -1,0 +1,4 @@
+-r requirements.txt
+httpx==0.28.1
+ipykernel==6.29.5
+nbconvert==7.16.6

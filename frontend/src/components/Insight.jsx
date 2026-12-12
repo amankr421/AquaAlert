@@ -6,6 +6,9 @@ export default function Insight({ reading }) {
   if (!ins) return null;
   const s = STATUS[reading.prediction];
   const Icon = reading.prediction === "Good" ? ShieldCheck : reading.prediction === "Moderate" ? TriangleAlert : Siren;
+  const decision = reading.decisionSource === "threshold_override"
+    ? "Monitoring threshold override"
+    : reading.source === "ml" ? "Random Forest model" : "Rule-based fallback";
   return (
     <section className="glass p-6" style={{ borderColor: s.color + "66", background: `linear-gradient(145deg, ${s.soft}, rgba(255,255,255,.03))` }} aria-live="polite">
       <div className="flex items-center gap-2 text-sm font-semibold text-cyan-100/80"><Brain size={18} /> AI Insight</div>
@@ -18,7 +21,7 @@ export default function Insight({ reading }) {
           )}
           <p className="mt-3 text-white/75 max-w-prose"><b className="text-white">Recommended action:</b> {ins.action}</p>
           <p className="mt-3 text-xs text-white/40">
-            Reading from {fmtDateTime(reading.createdAt)} · classified by {reading.source === "ml" ? "Random Forest model" : "WHO rule-based fallback"}
+            Reading from {fmtDateTime(reading.createdAt)} · {decision}
           </p>
         </div>
       </div>

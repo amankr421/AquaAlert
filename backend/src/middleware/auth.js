@@ -1,30 +1,46 @@
+const mongoose = require("mongoose");
 const jwt = require("jsonwebtoken");
+const User = require("../models/User");
+const Village = require("../models/Village");
+const { jwtSecret } = require("../config");
+const { fail, wrap } = require("../http");
 
-function getTokenFromHeader(req) {
-  const authHeader = req.headers.authorization || "";
-  if (!authHeader.startsWith("Bearer ")) return null;
-  return authHeader.slice(7).trim();
-}
+const MONITORS = ["Admin", "Operator"];
+const STAFF = [...MONITORS, "Worker"];
 
-function requireAuth(req, res, next) {
-  const token = getTokenFromHeader(req);
-  if (!token) return res.status(401).json({ error: "Unauthorized: token missing" });
-
+async function authenticate(token) {
+  if (typeof token !== "string" || token.length > 4096) fail(401, "Authentication required");
+  const secret = jwtSecret();
+  let payload;
   try {
-    const payload = jwt.verify(token, process.env.JWT_SECRET || "dev_jwt_secret_change_me");
-    req.user = payload;
-    next();
+    payload = jwt.verify(token, secret, { algorithms: ["HS256"], issuer: "aquaalert", audience: "aquaalert-staff" });
   } catch {
-    return res.status(401).json({ error: "Unauthorized: invalid or expired token" });
+    fail(401, "Invalid or expired token");
   }
+  if (!mongoose.isObjectIdOrHexString(payload.sub)) fail(401, "Invalid or expired token");
+  const user = await User.findOne({ _id: payload.sub, active: { $ne: false } }).select("+authVersion");
+  if (!user || (user.authVersion || 0) !== payload.version) fail(401, "Invalid or expired token");
+  return user;
 }
+
+const requireAuth = wrap(async (req, _res, next) => {
+  req.user = await authenticate(req.get("Authorization")?.match(/^Bearer (\S+)$/i)?.[1]);
+  next();
+});
 
 function requireRole(...roles) {
   return (req, res, next) => {
-    if (!req.user?.role) return res.status(403).json({ error: "Forbidden" });
-    if (!roles.includes(req.user.role)) return res.status(403).json({ error: "Forbidden: insufficient role" });
+    if (!roles.includes(req.user?.role)) return res.status(403).json({ error: "Insufficient permission" });
     next();
   };
 }
 
-module.exports = { requireAuth, requireRole };
+async function operatorVillageIds(user) {
+  return Village.distinct("_id", { operatorId: user._id, status: "active" });
+}
+
+async function monitoringScope(user) {
+  return user.role === "Admin" ? {} : { villageId: { $in: await operatorVillageIds(user) } };
+}
+
+module.exports = { authenticate, requireAuth, requireRole, operatorVillageIds, monitoringScope, MONITORS, STAFF };

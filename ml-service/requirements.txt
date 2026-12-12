@@ -1,5 +1,9 @@
 fastapi==0.115.0
 uvicorn==0.30.6
-pandas
-joblib
+numpy==2.2.6
+scipy==1.15.3
+pandas==2.2.3
+joblib==1.4.2
 scikit-learn==1.6.1
+threadpoolctl==3.6.0
+pydantic==2.11.7

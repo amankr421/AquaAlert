@@ -1,0 +1,488 @@
+{
+  "model_version": "rf-v2.0.0",
+  "algorithm": "RandomForestClassifier",
+  "n_estimators": 96,
+  "features": [
+    "pH",
+    "Turbidity_NTU",
+    "Temperature_C",
+    "TDS_ppm",
+    "Conductivity_uS_cm",
+    "Dissolved_Oxygen_mg_L"
+  ],
+  "feature_units": {
+    "pH": "pH scale",
+    "Turbidity_NTU": "NTU",
+    "Temperature_C": "\u00b0C",
+    "TDS_ppm": "ppm",
+    "Conductivity_uS_cm": "\u00b5S/cm",
+    "Dissolved_Oxygen_mg_L": "mg/L"
+  },
+  "classes": [
+    "Good",
+    "Moderate",
+    "Poor"
+  ],
+  "metrics": {
+    "accuracy": 87.7778,
+    "balanced_accuracy": 59.2593,
+    "macro_f1": 0.553326,
+    "macro_precision": 0.531181,
+    "macro_recall": 0.592593,
+    "labels": [
+      "Good",
+      "Moderate",
+      "Poor"
+    ],
+    "confusion_matrix": [
+      [
+        0,
+        2,
+        0
+      ],
+      [
+        1,
+        14,
+        1
+      ],
+      [
+        0,
+        7,
+        65
+      ]
+    ],
+    "per_class": {
+      "Good": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1-score": 0.0,
+        "support": 2
+      },
+      "Moderate": {
+        "precision": 0.608696,
+        "recall": 0.875,
+        "f1-score": 0.717949,
+        "support": 16
+      },
+      "Poor": {
+        "precision": 0.984848,
+        "recall": 0.902778,
+        "f1-score": 0.942029,
+        "support": 72
+      }
+    },
+    "train_size": 360,
+    "test_size": 90,
+    "class_distribution": {
+      "Poor": 358,
+      "Moderate": 82,
+      "Good": 10
+    }
+  },
+  "comparison": {
+    "Logistic Regression": {
+      "cv": {
+        "macro_f1": {
+          "mean": 0.586032,
+          "std": 0.038916,
+          "folds": [
+            0.648081,
+            0.585336,
+            0.542607,
+            0.568105
+          ]
+        },
+        "balanced_accuracy": {
+          "mean": 0.726552,
+          "std": 0.078575,
+          "folds": [
+            0.824074,
+            0.678241,
+            0.625656,
+            0.778238
+          ]
+        },
+        "good_recall": {
+          "mean": 0.75,
+          "std": 0.25,
+          "folds": [
+            1.0,
+            0.5,
+            0.5,
+            1.0
+          ]
+        }
+      },
+      "holdout": {
+        "accuracy": 71.1111,
+        "balanced_accuracy": 79.8611,
+        "macro_f1": 0.594695,
+        "macro_precision": 0.550145,
+        "macro_recall": 0.798611,
+        "labels": [
+          "Good",
+          "Moderate",
+          "Poor"
+        ],
+        "confusion_matrix": [
+          [
+            2,
+            0,
+            0
+          ],
+          [
+            3,
+            11,
+            2
+          ],
+          [
+            1,
+            20,
+            51
+          ]
+        ],
+        "per_class": {
+          "Good": {
+            "precision": 0.333333,
+            "recall": 1.0,
+            "f1-score": 0.5,
+            "support": 2
+          },
+          "Moderate": {
+            "precision": 0.354839,
+            "recall": 0.6875,
+            "f1-score": 0.468085,
+            "support": 16
+          },
+          "Poor": {
+            "precision": 0.962264,
+            "recall": 0.708333,
+            "f1-score": 0.816,
+            "support": 72
+          }
+        }
+      }
+    },
+    "Decision Tree": {
+      "cv": {
+        "macro_f1": {
+          "mean": 0.793157,
+          "std": 0.12676,
+          "folds": [
+            0.8543,
+            0.582071,
+            0.819471,
+            0.916785
+          ]
+        },
+        "balanced_accuracy": {
+          "mean": 0.814157,
+          "std": 0.143076,
+          "folds": [
+            0.953704,
+            0.590278,
+            0.790251,
+            0.922397
+          ]
+        },
+        "good_recall": {
+          "mean": 0.625,
+          "std": 0.414578,
+          "folds": [
+            1.0,
+            0.0,
+            0.5,
+            1.0
+          ]
+        }
+      },
+      "holdout": {
+        "accuracy": 88.8889,
+        "balanced_accuracy": 59.7222,
+        "macro_f1": 0.562161,
+        "macro_precision": 0.540479,
+        "macro_recall": 0.597222,
+        "labels": [
+          "Good",
+          "Moderate",
+          "Poor"
+        ],
+        "confusion_matrix": [
+          [
+            0,
+            2,
+            0
+          ],
+          [
+            1,
+            14,
+            1
+          ],
+          [
+            0,
+            6,
+            66
+          ]
+        ],
+        "per_class": {
+          "Good": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1-score": 0.0,
+            "support": 2
+          },
+          "Moderate": {
+            "precision": 0.636364,
+            "recall": 0.875,
+            "f1-score": 0.736842,
+            "support": 16
+          },
+          "Poor": {
+            "precision": 0.985075,
+            "recall": 0.916667,
+            "f1-score": 0.94964,
+            "support": 72
+          }
+        }
+      }
+    },
+    "Random Forest": {
+      "cv": {
+        "macro_f1": {
+          "mean": 0.775853,
+          "std": 0.119413,
+          "folds": [
+            0.767742,
+            0.601721,
+            0.79611,
+            0.93784
+          ]
+        },
+        "balanced_accuracy": {
+          "mean": 0.784065,
+          "std": 0.106102,
+          "folds": [
+            0.791667,
+            0.631944,
+            0.780862,
+            0.931787
+          ]
+        },
+        "good_recall": {
+          "mean": 0.5,
+          "std": 0.353553,
+          "folds": [
+            0.5,
+            0.0,
+            0.5,
+            1.0
+          ]
+        }
+      },
+      "parameters": {
+        "class_weight": "balanced_subsample",
+        "max_depth": 4,
+        "min_samples_leaf": 2
+      },
+      "search_space": {
+        "max_depth": [
+          4,
+          8,
+          null
+        ],
+        "min_samples_leaf": [
+          1,
+          2
+        ],
+        "class_weight": [
+          null,
+          "balanced",
+          "balanced_subsample"
+        ]
+      },
+      "candidates": 18,
+      "holdout": {
+        "accuracy": 87.7778,
+        "balanced_accuracy": 59.2593,
+        "macro_f1": 0.553326,
+        "macro_precision": 0.531181,
+        "macro_recall": 0.592593,
+        "labels": [
+          "Good",
+          "Moderate",
+          "Poor"
+        ],
+        "confusion_matrix": [
+          [
+            0,
+            2,
+            0
+          ],
+          [
+            1,
+            14,
+            1
+          ],
+          [
+            0,
+            7,
+            65
+          ]
+        ],
+        "per_class": {
+          "Good": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1-score": 0.0,
+            "support": 2
+          },
+          "Moderate": {
+            "precision": 0.608696,
+            "recall": 0.875,
+            "f1-score": 0.717949,
+            "support": 16
+          },
+          "Poor": {
+            "precision": 0.984848,
+            "recall": 0.902778,
+            "f1-score": 0.942029,
+            "support": 72
+          }
+        }
+      }
+    }
+  },
+  "feature_importances": {
+    "pH": 0.101873,
+    "Turbidity_NTU": 0.413433,
+    "Temperature_C": 0.03091,
+    "TDS_ppm": 0.267873,
+    "Conductivity_uS_cm": 0.048962,
+    "Dissolved_Oxygen_mg_L": 0.136949
+  },
+  "dataset": {
+    "name": "Bundled AquaAlert water_quality.csv",
+    "source": "Original publisher and collection protocol unverified",
+    "license": "Unverified",
+    "labels": "Good, Moderate and Poor; label derivation and independent reference testing unverified",
+    "scope": "Exploratory classification of existing dataset labels. Sensor readings do not certify drinking water.",
+    "raw_rows": 450,
+    "retained_rows": 450,
+    "duplicates_removed": 0,
+    "missing_by_feature": {
+      "pH": 0,
+      "Turbidity_NTU": 0,
+      "Temperature_C": 0,
+      "TDS_ppm": 0,
+      "Conductivity_uS_cm": 0,
+      "Dissolved_Oxygen_mg_L": 0
+    },
+    "sha256": "360aecf59926af0ea3f449c736213781089f277bb82ffa12f74c6edd7f7cb30f"
+  },
+  "split": {
+    "seed": 42,
+    "holdout_fraction": 0.2,
+    "cv_folds": 4,
+    "test_indices": [
+      365,
+      243,
+      133,
+      177,
+      127,
+      174,
+      21,
+      440,
+      369,
+      149,
+      131,
+      108,
+      102,
+      164,
+      46,
+      212,
+      68,
+      390,
+      307,
+      42,
+      298,
+      370,
+      273,
+      207,
+      19,
+      105,
+      231,
+      166,
+      321,
+      413,
+      394,
+      433,
+      194,
+      244,
+      84,
+      288,
+      272,
+      282,
+      384,
+      224,
+      418,
+      311,
+      340,
+      204,
+      294,
+      236,
+      220,
+      258,
+      59,
+      309,
+      79,
+      106,
+      432,
+      172,
+      8,
+      327,
+      181,
+      331,
+      339,
+      80,
+      303,
+      40,
+      449,
+      15,
+      358,
+      63,
+      48,
+      264,
+      359,
+      115,
+      56,
+      325,
+      221,
+      443,
+      7,
+      82,
+      98,
+      446,
+      382,
+      415,
+      54,
+      425,
+      412,
+      173,
+      171,
+      423,
+      6,
+      276,
+      278,
+      49
+    ]
+  },
+  "runtime": {
+    "python": "3.13.7",
+    "scikit-learn": "1.6.1",
+    "numpy": "2.2.6",
+    "pandas": "2.2.3",
+    "scipy": "1.15.3",
+    "joblib": "1.4.2"
+  },
+  "artifact_sha256": "0e93860c589836ff481d3cd5a8621cbf644a3c3b5587379f718c6703e64f06b1"
+}

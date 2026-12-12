@@ -2,6 +2,17 @@
 // Usage: npm run simulate            (cycles through good -> moderate -> poor)
 require("dotenv").config();
 const mqtt = require("mqtt");
+const { localMqttEnabled } = require("../src/config");
+const deviceId = process.env.SIMULATOR_DEVICE_ID?.trim();
+
+if (!localMqttEnabled()) {
+  console.error("Use explicit local demo mode with a loopback MongoDB and MQTT broker");
+  process.exit(1);
+}
+if (!deviceId) {
+  console.error("Set SIMULATOR_DEVICE_ID to a registered demonstration device");
+  process.exit(1);
+}
 
 const client = mqtt.connect(process.env.MQTT_BROKER, { clientId: "AquaAlert_Sim_" + Math.random().toString(16).slice(2, 7) });
 const profiles = [
@@ -12,12 +23,13 @@ const profiles = [
 let i = 0, tick = 0;
 const j = (v) => +(v * (1 + (Math.random() - 0.5) * 0.08)).toFixed(2);
 
-client.on("connect", () => {
-  console.log("Simulator connected. Publishing every 5s to", process.env.MQTT_TOPIC);
-  setInterval(() => {
-    if (tick++ % 6 === 0) i = (i + 1) % profiles.length; // change profile every 30s
-    const p = Object.fromEntries(Object.entries(profiles[i]).map(([k, v]) => [k, j(v)]));
-    client.publish(process.env.MQTT_TOPIC, JSON.stringify(p));
-    console.log("->", JSON.stringify(p));
-  }, 5000);
-});
+client.on("error", (error) => console.error("Simulator MQTT error", error.code || error.name));
+setInterval(() => {
+  if (!client.connected) return;
+  i = Math.floor(tick++ / 6) % profiles.length;
+  const payload = Object.fromEntries(Object.entries(profiles[i]).map(([key, value]) => [key, j(value)]));
+  payload.device_id = deviceId;
+  payload.origin = "software";
+  client.publish(process.env.MQTT_TOPIC, JSON.stringify(payload));
+  console.log("Published a simulated reading");
+}, 5000);

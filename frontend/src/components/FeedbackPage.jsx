@@ -10,23 +10,24 @@ const initialForm = {
   description: "",
 };
 
-export default function FeedbackPage({ mode = "admin", prefillVillage = "" }) {
+export default function FeedbackPage({ mode = "admin", tankCode = "" }) {
   const [form, setForm] = useState(initialForm);
   const [feedback, setFeedback] = useState([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+  const [receipt, setReceipt] = useState("");
   const isPublic = mode === "public";
 
-  useEffect(() => {
-    if (prefillVillage) {
-      setForm((current) => ({ ...current, villageName: prefillVillage }));
-    }
-  }, [prefillVillage]);
-
   const loadFeedback = async () => {
-    const { data } = await axios.get(`${API}/api/feedback`, { headers: authHeader() });
-    setFeedback(data);
-    setLoading(false);
+    try {
+      const { data } = await axios.get(`${API}/api/feedback`, { headers: authHeader() });
+      setFeedback(data);
+    } catch {
+      setError("Unable to load feedback");
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {
@@ -41,11 +42,18 @@ export default function FeedbackPage({ mode = "admin", prefillVillage = "" }) {
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+    setError("");
+    setReceipt("");
     setSubmitting(true);
     try {
-      await axios.post(`${API}/api/feedback`, form, { headers: authHeader() });
+      const endpoint = tankCode ? `/api/public/tanks/${encodeURIComponent(tankCode)}/feedback` : "/api/feedback";
+      const payload = tankCode ? { name: form.name, issueType: form.issueType, description: form.description } : form;
+      const { data } = await axios.post(`${API}${endpoint}`, payload);
+      setReceipt(data.id);
       setForm(initialForm);
-      await loadFeedback();
+      if (!isPublic) await loadFeedback();
+    } catch (failure) {
+      setError(failure.response?.data?.error || "Unable to submit feedback");
     } finally {
       setSubmitting(false);
     }
@@ -65,10 +73,10 @@ export default function FeedbackPage({ mode = "admin", prefillVillage = "" }) {
             <input name="name" value={form.name} onChange={handleChange} required className="w-full rounded-xl border border-white/10 bg-slate-900/70 px-3 py-2.5 outline-none focus:border-cyan-400" placeholder="Your name" />
           </label>
 
-          <label className="block text-sm">
+          {!tankCode && <label className="block text-sm">
             <span className="mb-1 block text-white/70">Village Name</span>
             <input name="villageName" value={form.villageName} onChange={handleChange} required className="w-full rounded-xl border border-white/10 bg-slate-900/70 px-3 py-2.5 outline-none focus:border-cyan-400" placeholder="Village name" />
-          </label>
+          </label>}
         </div>
 
         <label className="block text-sm">
@@ -88,6 +96,8 @@ export default function FeedbackPage({ mode = "admin", prefillVillage = "" }) {
         <button type="submit" disabled={submitting} className="btn bg-cyan-400 hover:bg-cyan-300 text-slate-900 disabled:opacity-60">
           {submitting ? "Submitting..." : "Submit complaint"}
         </button>
+        {receipt && <p role="status">Feedback received. Reference: {receipt}</p>}
+        {error && <p role="alert">{error}</p>}
       </form>
 
       {!isPublic && <section className="glass overflow-hidden">

@@ -8,12 +8,12 @@ services:
     ports: ["8000:8000"]
   backend:
     build: ./backend
-    ports: ["5000:5000"]
+    ports: ["127.0.0.1:5000:5000"]
     environment:
       MONGO_URI: mongodb://mongo:27017/aquaalert
       ML_URL: http://ml-service:8000
-      MQTT_BROKER: mqtt://broker.hivemq.com:1883
-      MQTT_TOPIC: aquaalert/sensors/data
+      JWT_SECRET: "${JWT_SECRET:?Set a strong JWT_SECRET before starting Compose}"
+      BIND_HOST: 0.0.0.0
       CLIENT_ORIGIN: http://localhost:5173
     depends_on: [mongo, ml-service]
   frontend:

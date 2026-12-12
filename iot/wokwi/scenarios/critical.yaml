@@ -1,0 +1,11 @@
+name: AquaAlert Wokwi low pH
+version: 1
+steps:
+  - wait-serial: "AQUA_PACKET "
+  - set-control:
+      part-id: ph
+      name: position
+      value: 0.30
+  - wait-serial: "critical | pH"
+  - wait-serial: "AQUA_PACKET "
+  - delay: 12s

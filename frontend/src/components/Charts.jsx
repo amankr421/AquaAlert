@@ -76,10 +76,10 @@ export function Importance({ importances }) {
       <div className="h-64">
         <ResponsiveContainer>
           <BarChart data={data} layout="vertical" margin={{ left: 20 }}>
-            <XAxis type="number" stroke="#94a3b8" tick={{ fontSize: 11 }} />
-            <YAxis type="category" dataKey="name" stroke="#cbd5e1" tick={{ fontSize: 12 }} width={90} />
-            <Tooltip contentStyle={tip} cursor={{ fill: "rgba(255,255,255,.05)" }} />
-            <Bar dataKey="value" fill="#22d3ee" radius={[0, 8, 8, 0]} />
+            <XAxis type="number" stroke="#5b7286" tick={{ fontSize: 11 }} />
+            <YAxis type="category" dataKey="name" stroke="#486173" tick={{ fontSize: 12 }} width={90} />
+            <Tooltip contentStyle={{ background: "#fff", border: "1px solid #dbe5ec", color: "#153044" }} cursor={{ fill: "#edf5fb" }} />
+            <Bar dataKey="value" fill="#1768b7" radius={[0, 5, 5, 0]} isAnimationActive={false} />
           </BarChart>
         </ResponsiveContainer>
       </div>

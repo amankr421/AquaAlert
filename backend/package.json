@@ -6,7 +6,11 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
-    "simulate": "node scripts/simulator.js"
+    "simulate": "node scripts/simulator.js",
+    "bootstrap:admin": "node scripts/bootstrap-admin.js",
+    "seed:demo": "node scripts/seed-demo.js",
+    "report:legacy": "node scripts/report-legacy-mapping.js",
+    "test": "node --test test/phase2.test.cjs"
   },
   "dependencies": {
     "axios": "^1.7.7",

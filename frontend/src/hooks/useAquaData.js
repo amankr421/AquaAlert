@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import { io } from "socket.io-client";
 import { API } from "../lib";
-import { authHeader } from "../lib/auth";
+import { authHeader, clearStoredAuth, getStoredAuth } from "../lib/auth";
 
 export default function useAquaData() {
+  const navigate = useNavigate();
   const [latest, setLatest] = useState(null);
   const [history, setHistory] = useState([]);
   const [devices, setDevices] = useState([]);
@@ -13,7 +15,6 @@ export default function useAquaData() {
   const [health, setHealth] = useState(null);
   const [socketUp, setSocketUp] = useState(false);
   const [apiUp, setApiUp] = useState(true);
-  const sock = useRef(null);
 
   const refresh = useCallback(async () => {
     try {
@@ -28,14 +29,18 @@ export default function useAquaData() {
       setDevices(d.data || []);
       if (h.data.length) setLatest((cur) => cur ?? h.data[h.data.length - 1]);
       setAlerts(a.data); setStats(s.data); setHealth(hl.data); setApiUp(true);
-    } catch { setApiUp(false); }
-  }, []);
+    } catch (error) {
+      if (error.response?.status === 401) {
+        clearStoredAuth();
+        navigate("/login", { replace: true });
+      } else setApiUp(false);
+    }
+  }, [navigate]);
 
   useEffect(() => {
     refresh();
     const t = setInterval(refresh, 15000); // slow background sync; live updates come via socket
-    const s = io(API, { transports: ["websocket", "polling"] });
-    sock.current = s;
+    const s = io(API, { transports: ["websocket", "polling"], auth: { token: getStoredAuth()?.token } });
     s.on("connect", () => setSocketUp(true));
     s.on("disconnect", () => setSocketUp(false));
     s.on("reading", (r) => {

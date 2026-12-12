@@ -44,12 +44,12 @@ async function sendPoorWaterAlert(reading) {
   const transporter = await getTransporter();
   const from = process.env.ALERT_FROM_EMAIL || "AquaAlert <no-reply@aquaalert.local>";
 
-  const subject = `Alert: Water quality is Poor in ${reading.device_id}`;
+  const subject = `Critical sensor abnormality on ${reading.device_id}`;
   const text = [
-    `Emergency alert from AquaAlert.`,
+    `AquaAlert detected a critical sensor abnormality.`,
     "",
     `Device: ${reading.device_id}`,
-    `Prediction: ${reading.prediction}`,
+    `Operational classification: ${reading.prediction}`,
     `Time: ${new Date(reading.createdAt || Date.now()).toISOString()}`,
     "",
     "Measured values:",
@@ -64,8 +64,8 @@ async function sendPoorWaterAlert(reading) {
   ].join("\n");
 
   const html = `
-    <h2 style="margin-bottom:8px;color:#b00020;">AquaAlert Emergency</h2>
-    <p><strong>Prediction:</strong> Poor</p>
+    <h2 style="margin-bottom:8px;color:#b00020;">Critical sensor abnormality</h2>
+    <p><strong>Operational classification:</strong> Poor</p>
     <p><strong>Device:</strong> ${reading.device_id}</p>
     <p><strong>Time:</strong> ${new Date(reading.createdAt || Date.now()).toISOString()}</p>
     <hr />

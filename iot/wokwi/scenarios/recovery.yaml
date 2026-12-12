@@ -1,0 +1,5 @@
+name: AquaAlert Wokwi pH recovery
+version: 1
+steps:
+  - wait-serial: "AQUA_PACKET "
+  - delay: 12s

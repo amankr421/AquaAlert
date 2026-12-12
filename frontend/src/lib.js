@@ -1,9 +1,9 @@
 export const API = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
 export const STATUS = {
-  Good:     { color: "#34d399", soft: "rgba(52,211,153,.14)", fill: 0.9,  headline: "Safe to use" },
-  Moderate: { color: "#fbbf24", soft: "rgba(251,191,36,.14)", fill: 0.55, headline: "Treat before use" },
-  Poor:     { color: "#fb7185", soft: "rgba(251,113,133,.16)", fill: 0.25, headline: "Do not use" },
+  Good:     { color: "#34d399", soft: "rgba(52,211,153,.14)", fill: 0.9,  headline: "Normal sensor readings" },
+  Moderate: { color: "#fbbf24", soft: "rgba(251,191,36,.14)", fill: 0.55, headline: "Review required" },
+  Poor:     { color: "#fb7185", soft: "rgba(251,113,133,.16)", fill: 0.25, headline: "Urgent review required" },
 };
 
 // Safe ranges (WHO / BIS drinking-water guidance). `lo/hi` = scale of the range bar.
@@ -26,7 +26,7 @@ export function issuesOf(r) {
   return PARAMS.filter((p) => paramState(p, r[p.key]) === "bad").map((p) => {
     const low = p.min !== undefined && r[p.key] < p.min;
     const limit = low ? `min ${p.min}` : `max ${p.max}`;
-    return `${p.label} is ${low ? "below" : "above"} the safe limit (${r[p.key]}${p.unit ? " " + p.unit : ""}, ${limit})`;
+    return `${p.label} is ${low ? "below" : "above"} the monitoring threshold (${r[p.key]}${p.unit ? " " + p.unit : ""}, ${limit})`;
   });
 }
 
@@ -34,13 +34,13 @@ export function buildInsight(r) {
   if (!r) return null;
   const issues = issuesOf(r);
   if (r.prediction === "Poor")
-    return { title: "Water quality is Poor. Potential contamination detected!", issues,
-      action: "Do not drink or cook with this water. Isolate the source, resample, and treat (filtration + disinfection) before use." };
+    return { title: "Sensor classification requires urgent review", issues,
+      action: "Escalate to the responsible operator for resampling and confirmatory testing." };
   if (r.prediction === "Moderate")
-    return { title: "Water quality is Moderate. Treatment recommended.", issues,
-      action: "Filter and boil before drinking. Keep monitoring — readings are close to the safe limits." };
-  return { title: "Water quality is Good. All key parameters are within safe limits.", issues,
-    action: "No action needed. Continue routine monitoring." };
+    return { title: "Sensor classification requires review", issues,
+      action: "Ask the responsible operator to review the readings and verify the source." };
+  return { title: "Normal sensor readings", issues,
+    action: "Continue routine monitoring. Sensor readings do not certify drinking-water safety." };
 }
 
 export const fmtTime = (d) => new Date(d).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
