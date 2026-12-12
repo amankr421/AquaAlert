@@ -327,7 +327,7 @@ void loop() {
   const bool routine = !sampled || elapsed(tick, lastSample, active.interval.sampleMs);
   const bool confirm = tracker.pending && elapsed(tick, lastProbe, 350);
   if (!manual && !routine && !confirm) {
-#ifdef AQUA_SERIAL_RELAY
+#if defined(AQUA_SERIAL_RELAY) || defined(AQUA_BROWSER_PAIRING)
     delay(5);
 #else
     yield();
