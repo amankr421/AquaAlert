@@ -49,6 +49,7 @@ async function start() {
   app.use("/api/auth", require("./routes/auth"));
   app.use("/api/public", publicRouter);
   app.use("/api/ingest", telemetryRouter);
+  app.use("/api/wokwi", require("./routes/wokwi"));
   app.use("/api", incidentsRouter, notificationsRouter, require("./routes/api"), registry);
   app.use((_req, res) => res.status(404).json({ error: "Route not found" }));
   app.use(errorHandler);
@@ -61,6 +62,7 @@ async function start() {
     autoCreate: process.env.NODE_ENV !== "production",
   });
   await Promise.all(Object.values(mongoose.models).map((model) => model.init()));
+  if (process.env.NODE_ENV === "production") await mongoose.models.WokwiPairing.createIndexes();
 
   const server = http.createServer(app);
   const io = process.env.LIVE_TRANSPORT === "poll" ? null : attachLive(server, origins);

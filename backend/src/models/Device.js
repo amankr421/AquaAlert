@@ -6,6 +6,11 @@ const deviceSchema = new Schema({
   tankId: { type: Schema.Types.ObjectId, ref: "Tank", default: null },
   firmwareVersion: String,
   credentialVerifier: { type: String, required: true, select: false },
+  wokwiSession: { type: new Schema({
+    requestId: Schema.Types.ObjectId,
+    expiresAt: Date,
+    lastSeenAt: Date,
+  }, { _id: false }), select: false },
   allowedOrigin: { type: String, enum: ["physical", "wokwi", "software"], required: true },
   mode: { type: String, enum: ["demo", "normal", "critical"], default: "normal" },
   samplingIntervalSec: { type: Number, required: true },

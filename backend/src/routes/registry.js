@@ -168,6 +168,7 @@ router.patch("/devices/:id", requireAuth, admin, write(async (req, res) => {
     input.lastMeasurementAt = null;
     input.lastAuthenticatedCommunicationAt = null;
     input.assignmentChangedAt = new Date();
+    device.set("wokwiSession", undefined);
   }
   device.set(input);
   res.json(publicDevice(await device.save()));
@@ -176,6 +177,7 @@ router.patch("/devices/:id", requireAuth, admin, write(async (req, res) => {
 router.post("/devices/:id/disable", requireAuth, admin, write(async (req, res) => {
   const device = await findRecord(Device, req.params.id);
   device.status = "disabled";
+  device.set("wokwiSession", undefined);
   res.json(publicDevice(await device.save()));
 }));
 
@@ -184,6 +186,7 @@ router.post("/devices/:id/rotate-credential", requireAuth, admin, write(async (r
   if (device.status !== "active") fail(409, "Disabled devices cannot be changed");
   const credential = newCredential();
   device.credentialVerifier = credentialVerifier(credential);
+  device.set("wokwiSession", undefined);
   await device.save();
   res.set("Cache-Control", "no-store").json({ credential });
 }));

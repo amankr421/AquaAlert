@@ -1,6 +1,6 @@
 # Render Free deployment and rollback
 
-The Render origin is prepared in `deploy/render/start.cjs`. Cloudflare Pages and the public Workers API URL remain in place. During cutover, the same Worker forwards requests to Render over HTTPS. The Render ingress authenticates that hop using a shared secret and sends sanitized requests to Express on loopback. The public Render host exposes only `GET /healthz` without the relay credential. Express retains its HTTPS guard, device and staff authentication, Atlas persistence and embedded Random Forest.
+The Render origin in `deploy/render/start.cjs` authenticates the Cloudflare Worker hop using a shared secret and forwards sanitized requests to Express on loopback. The public Render host also exposes `GET /healthz` and the three exact browser Wokwi POST routes for pairing start, claim and authenticated telemetry. Administrator approval and disconnect use the existing Worker hop. Express retains its HTTPS guard, device and staff authentication, Atlas persistence and embedded Random Forest. See [browser pairing](WOKWI_SETUP.md#browser-pairing-mode).
 
 ## Stage the separate service
 

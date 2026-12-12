@@ -137,7 +137,7 @@ function freshnessWindowMs(device) {
 }
 
 function publicDevice(device, now = Date.now()) {
-  const { credentialVerifier: _secret, ...record } = device.toObject();
+  const { credentialVerifier: _secret, wokwiSession: _session, ...record } = device.toObject();
   const deadline = freshnessWindowMs(record);
   let monitoringStatus = "online";
   if (record.status === "disabled") monitoringStatus = "disabled";

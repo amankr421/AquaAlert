@@ -78,9 +78,36 @@ REPLACE_WITH_THE_VERIFIED_API_ISSUING_ROOT_CA_PEM
 2. Turn pH below 6, confirm the new value and critical incident, then acknowledge it and assign a worker. Start work, record a corrective action, and submit it for verification.
 3. Restore all knobs to normal. Verify a fresh Random Forest decision and resolve in Admin. Confirm the same QR link shows the new public maintenance status. Disable the test device or rotate its credential afterward.
 
+## Browser networking investigation (13 December 2026)
+
+The [existing browser project](https://wokwi.com/projects/483009889059051521) ran on Wokwi's Public IoT Gateway. Its Serial Monitor showed the six potentiometer measurements, a pH change from 7.41 to 4.20, the firmware's critical state, and a return to normal at 7.41. It reported Serial-only mode. The [AQ-004 public feed](https://aquaalert.pages.dev/public/tank/AQ-004) kept the same last measurement timestamp (`2026-12-12T20:27:17.515Z`). A read-only Atlas query found zero of the four queued browser reading IDs.
+
+| Browser probe | Observed result |
+| --- | --- |
+| Worker HTTPS with ISRG roots | NTP, DNS and TCP/443 passed. TLS returned Mbed TLS `-29312` (EOF). The packet capture shows the server's handshake data at 0.89 simulated seconds after SYN, a peer FIN at 15.36 seconds, and the client's key exchange at 25.91 seconds. The capture establishes the order of events. The gateway and edge do not identify which component initiated the closure. |
+| Render HTTPS with public roots | ISRG X1 alone failed certificate validation (`-9984`). A reference client found WE1 issued by Google Trust Services Root R4. Adding R4 changed the error to TLS EOF after 16.81 simulated seconds. |
+| Render HTTPS anchored at WE1 | Using the verified issuing intermediate as the probe's trust anchor, with hostname validation enabled, completed TLS in 10.89 simulated seconds. `GET /healthz` returned HTTP 200. Issuer rotation can require a firmware trust update. A separate direct API probe confirmed HTTP 403 without the private Worker relay key. |
+| MQTT over TLS | The browser ESP32 established certificate-verified TLS to `broker.emqx.io:8883` in 4.97 simulated seconds and received successful MQTT CONNACK. The public control used no credentials and published no data. A private EMQX Serverless broker with a zero spend cap, device-specific publisher permissions and an authenticated HTTPS webhook is a candidate for a separate rehearsal. |
+| Browser Stop and Start | An unsaved probe wrote a harmless NVS boot counter. Both runs read `0` and reported writing four bytes. The tested browser run discarded the marker across Stop → Start. |
+
+The two remaining requirements for a direct deployment are a device-authenticated route on a TLS endpoint the ESP32 can reach, and private credential provisioning for the public Wokwi sketch. The Wokwi Community plan provides public project files and a shared gateway. The paid private gateway runs on the demonstrator's computer. A short-lived, isolated device session approved in the AquaAlert browser UI for each run would avoid publishing a credential and would add an approval step after starting. Hosted Wokwi CI can run scripted knob scenarios with secrets held in GitHub, while live browser knob control would still use the browser project. No production device or routing changes were made. [Wokwi plan limits](https://wokwi.com/pricing) · [Wokwi networking](https://docs.wokwi.com/guides/esp32-wifi) · [EMQX Serverless limits](https://docs.emqx.com/en/cloud/latest/deployments/spend_limit.html) · [EMQX HTTP actions](https://docs.emqx.com/en/cloud/latest/data_integration/introduction.html) · [Wokwi CI](https://docs.wokwi.com/wokwi-ci/github-actions)
+
+For a browser-only circuit demo, open the saved project, click **Start Simulation**, move the pH knob down until the Serial Monitor shows **critical**, return it to the starting position, and click **Stop**. The verified live dashboard and Atlas demonstration still uses the relay below.
+
+## Browser pairing mode
+
+Enable `AQUA_BROWSER_PAIRING` in the browser sketch configuration. Include `browser-pairing.h` and the existing `monitor.h`, `sketch.ino`, `diagram.json`, `libraries.txt` and `secrets.example.h`. Keep `AQUA_DEVICE_TOKEN` empty. The browser firmware connects directly to the fixed Render HTTPS host and verifies its hostname and certificate. The independent CLI build can still enable `AQUA_SERIAL_RELAY`.
+
+1. Open the hosted AquaAlert health endpoint to wake Render Free. In AquaAlert, sign in as Admin and open **IoT devices**. Choose an active Wokwi demonstration device in Demo mode with 5-second sampling and reporting, assigned to an active demonstration tank.
+2. Start the Wokwi simulation. Copy the code from its Serial Monitor into **Pair Wokwi → Approve pairing** for that device within three minutes. The ESP32 keeps its proof and issued credential in volatile memory. Only the one-time code is printed.
+3. Wait for `Paired` and `Accepted … (201)`. Open the selected tank in AquaAlert. Lower the pH knob, inspect the critical incident, then restore normal pH and use fresh readings to verify recovery through the existing workflow.
+4. Click **Stop** in Wokwi. The session expires after 90 seconds without an accepted packet, and always expires after 45 minutes. **Pair Wokwi → Disconnect Wokwi** revokes it immediately. Start again for a new pairing code.
+
+The Render ingress only exposes three exact browser POST routes. Registration and claim are rate limited. Approval and disconnect require the existing staff authentication, the Admin role and the existing Worker-to-Render hop. An approved code cannot be reused. A simulation must prove possession of its independently generated secret before receiving a device-scoped credential. The recipient device and demo provenance are checked again when readings arrive. Pairing requests use a MongoDB TTL index. Existing telemetry, physical device credentials and the CLI relay retain their original routes.
+
 ## Verified free Wokwi CI rehearsal
 
-The public project stays Serial-only. In the private CI rehearsal, the simulated ESP32 emits its own measurement packets over Serial. The local relay forwards those packets to the deployed API using HTTPS with certificate verification and a device credential kept on the origin computer. Synchronize the origin's Windows clock before a run. See the [Phase 7 report](PHASE_7_REPORT.md) for the seven HTTP 201 responses, verified Atlas records, and resolved maintenance incident. Direct ESP32 HTTPS remains pending after reproducible TLS handshake failures.
+The public project runs in Serial-only mode. In the private CI rehearsal, the simulated ESP32 emits its measurement packets over Serial. The local relay forwards them to the deployed API using certificate-verified HTTPS and a device credential kept on the demonstration computer. Synchronize Windows time before a run. See the [Phase 7 report](PHASE_7_REPORT.md) for the relay's HTTP 201 responses, verified Atlas records, and resolved maintenance incident.
 
 ## Run the verified Wokwi demo
 

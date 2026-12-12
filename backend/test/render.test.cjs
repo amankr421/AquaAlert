@@ -31,6 +31,15 @@ test("Render ingress requires edge authentication and reconstructs trusted heade
     assert.equal(result["x-forwarded-proto"], "https");
     assert.equal(result.authorization, "Bearer rehearsal");
     assert.equal(result["x-aquaalert-relay"], undefined);
+    const allowed = await (await fetch(base + "/api/wokwi/start", { method: "POST", headers: {
+      "X-AquaAlert-Client-IP": "192.0.2.99", "X-Forwarded-For": "192.0.2.99",
+    } })).json();
+    assert.equal(allowed["x-forwarded-for"], undefined);
+    assert.equal(allowed["x-forwarded-proto"], "https");
+    for (const path of ["/api/wokwi/devices/123/approve", "/api/wokwi/start?query=1", "/api/ingest/readings"]) {
+      assert.equal((await fetch(base + path, { method: "POST" })).status, 403);
+    }
+    assert.equal((await fetch(base + "/api/wokwi/start")).status, 403);
   } finally {
     await Promise.all([origin, ingress].map((server) => new Promise(resolve => server.close(resolve))));
   }

@@ -171,7 +171,7 @@ void applySettings(JsonVariantConst configuration) {
   }
 }
 
-String makeBody(const Packet& packet, const char* readingId) {
+String makeBody(const Packet& packet, const char* readingId, const char* deviceId = AQUA_DEVICE_ID) {
   const time_t utcSeconds = static_cast<time_t>(packet.measuredEpochMs / 1000);
   tm utc{};
   gmtime_r(&utcSeconds, &utc);
@@ -180,7 +180,7 @@ String makeBody(const Packet& packet, const char* readingId) {
   char stamp[32];
   snprintf(stamp, sizeof(stamp), "%s.%03uZ", seconds, static_cast<unsigned>(packet.measuredEpochMs % 1000));
   JsonDocument body;
-  body["deviceId"] = AQUA_DEVICE_ID;
+  body["deviceId"] = deviceId;
   body["readingId"] = readingId;
   body["measuredAt"] = stamp;
   body["firmwareVersion"] = "aa-wokwi-5.0";
@@ -226,6 +226,8 @@ void networkWorker(void*) {
     vTaskDelay(pdMS_TO_TICKS(25));
   }
 }
+#elif defined(AQUA_BROWSER_PAIRING)
+#include "browser-pairing.h"
 #else
 void networkWorker(void*) {
   const String origin = AQUA_API_ORIGIN;

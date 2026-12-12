@@ -7,6 +7,7 @@ const allowedHeaders = [
   "accept", "authorization", "content-type", "origin",
   "access-control-request-method", "access-control-request-headers",
 ];
+const directWokwiPaths = new Set(["/api/wokwi/start", "/api/wokwi/claim", "/api/wokwi/readings"]);
 
 function errorResponse(response, status, error) {
   response.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "no-store" });
@@ -19,10 +20,12 @@ function createRenderIngress(originPort, secret) {
   return http.createServer((request, response) => {
     const path = request.url;
     const health = path === "/healthz" && ["GET", "HEAD"].includes(request.method);
+    const directWokwi = request.method === "POST" && directWokwiPaths.has(path);
     if (!health && !path?.startsWith("/api/")) return errorResponse(response, 404, "Route not found");
     const key = request.headers["x-aquaalert-relay"];
     const presented = typeof key === "string" ? Buffer.from(key) : Buffer.alloc(0);
-    if (!health && (presented.length !== expected.length || !timingSafeEqual(presented, expected))) {
+    const trustedRelay = presented.length === expected.length && timingSafeEqual(presented, expected);
+    if (!health && !directWokwi && !trustedRelay) {
       return errorResponse(response, 403, "Forbidden");
     }
     const headers = { "x-forwarded-proto": "https" };
@@ -31,7 +34,7 @@ function createRenderIngress(originPort, secret) {
         if (request.headers[name] !== undefined) headers[name] = request.headers[name];
       }
       const clientIp = request.headers["x-aquaalert-client-ip"];
-      if (typeof clientIp === "string" && isIP(clientIp)) headers["x-forwarded-for"] = clientIp;
+      if (trustedRelay && typeof clientIp === "string" && isIP(clientIp)) headers["x-forwarded-for"] = clientIp;
     }
     const upstream = http.request({
       hostname: "127.0.0.1", port: originPort, method: request.method, path, headers,

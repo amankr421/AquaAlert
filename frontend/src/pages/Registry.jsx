@@ -169,7 +169,7 @@ export default function Registry({ devicePage = false }) {
 }
 
 function RegistryView({ entity, initialTank }) {
-  const { overview, base, refresh } = useWorkspace();
+  const { overview, base, refresh, admin } = useWorkspace();
   const [text, setText] = useState("");
   const [status, setStatus] = useState("");
   const [village, setVillage] = useState("");
@@ -227,14 +227,47 @@ function RegistryView({ entity, initialTank }) {
         {entity === "devices" && <DataTable label="Device registry" headers={["Device", "Tank", "Firmware", "Mode / intervals", "Last communication", "Status", "Actions"]} minWidth={895}>
           {rows.map((row) => { const item = activeRows.get(row.tankId); return <tr key={row._id}><td><strong>{row.name}</strong><small className="block">{row.deviceId}{row.demo ? " · Demo" : ""}</small></td>
             <td>{item ? <Link to={base + "/tanks/" + item._id}>{item.code}</Link> : "—"}</td><td>{row.firmwareVersion || "—"}</td><td>{row.mode}<small className="block">{row.samplingIntervalSec}s sample · {row.reportingIntervalSec}s report</small></td><td className="nowrap">{formatDate(row.lastCommunicationAt)}</td><td><Badge status={row.monitoringStatus} /></td>
-            <td><div className="actions">{row.status === "active" && <><button className="btn" onClick={() => show("edit", row)}>Edit / assign</button><button className="btn" onClick={() => show("rotate-credential", row)}>Rotate credential</button><button className="btn danger" onClick={() => show("disable", row)}>Disable</button></>}</div></td></tr>; })}
+            <td><div className="actions">{row.status === "active" && <><button className="btn" onClick={() => show("edit", row)}>Edit / assign</button><button className="btn" onClick={() => show("rotate-credential", row)}>Rotate credential</button><button className="btn danger" onClick={() => show("disable", row)}>Disable</button>{admin && row.demo && row.allowedOrigin === "wokwi" && row.tankId && <button className="btn" onClick={() => show("wokwi", row)}>Pair Wokwi</button>}</>}</div></td></tr>; })}
         </DataTable>}
       </QueryState>
       <Pager page={page} pages={list ? Math.ceil(list.length / 12) : result.data?.pages || 1} total={list ? list.length : result.data?.total} onPage={setPage} />
     </Panel>
     {dialog?.kind === "edit" && <RegistryEditor entity={entity} record={dialog.record} defaults={entity === "devices" ? { tankId: initialTank } : undefined} data={data} onClose={close} onSaved={saved} />}
-    {dialog && dialog.kind !== "edit" && <ConfirmAction action={dialog.kind} record={dialog.record} entity={entity} onClose={close} onSaved={saved} />}
+    {dialog?.kind === "wokwi" && <WokwiPairing device={dialog.record} onClose={close} onComplete={setReceipt} />}
+    {dialog && !["edit", "wokwi"].includes(dialog.kind) && <ConfirmAction action={dialog.kind} record={dialog.record} entity={entity} onClose={close} onSaved={saved} />}
   </div>;
+}
+
+function WokwiPairing({ device, onClose, onComplete }) {
+  const [code, setCode] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function request(action) {
+    setError("");
+    setBusy(true);
+    try {
+      await staffApi.post(`/wokwi/devices/${device._id}/${action}`, action === "approve" ? { code } : {});
+      onComplete(action === "approve" ? "Wokwi pairing approved. The simulation can now send readings." : "Wokwi session disconnected.");
+      onClose();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <Modal title="Pair Wokwi device" onClose={onClose}>
+    <form className="stack" onSubmit={(event) => { event.preventDefault(); request("approve"); }}>
+      <p>Start Wokwi and enter its Serial Monitor pairing code for <strong>{device.name}</strong>. Approve only a simulation you started.</p>
+      <Field label="Pairing code"><input className="control" autoComplete="off" value={code} maxLength={23} required onChange={(event) => setCode(event.target.value)} /></Field>
+      {error && <Notice kind="error">{error}</Notice>}
+      <div className="actions">
+        <button className="btn primary" disabled={busy}>Approve pairing</button>
+        <button type="button" className="btn" disabled={busy} onClick={() => request("disconnect")}>Disconnect Wokwi</button>
+      </div>
+    </form>
+  </Modal>;
 }
 
 export function VillageDetail() {

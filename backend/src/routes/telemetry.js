@@ -89,23 +89,28 @@ function configuration(device) {
   };
 }
 
-async function markContact(device, receivedAt, reading) {
-  await Device.updateOne({ _id: device._id, status: "active", tankId: device.tankId, credentialVerifier: device.credentialVerifier },
-    { $max: { lastCommunicationAt: receivedAt, lastAuthenticatedCommunicationAt: receivedAt } });
+async function markContact(device, receivedAt, reading, session) {
+  const filter = { _id: device._id, status: "active", tankId: device.tankId, credentialVerifier: device.credentialVerifier };
+  const contact = { lastCommunicationAt: receivedAt, lastAuthenticatedCommunicationAt: receivedAt };
+  if (session) {
+    filter["wokwiSession.requestId"] = session;
+    contact["wokwiSession.lastSeenAt"] = receivedAt;
+  }
+  await Device.updateOne(filter, { $max: contact });
   if (reading && String(reading.tankId) === String(device.tankId) &&
       (!device.assignmentChangedAt || reading.measuredAt >= device.assignmentChangedAt)) {
     await Device.updateOne({
-      _id: device._id, status: "active", tankId: device.tankId, credentialVerifier: device.credentialVerifier,
+      ...filter,
       $or: [{ lastMeasurementAt: null }, { lastMeasurementAt: { $lte: reading.measuredAt } }],
     }, { $set: { lastMeasurementAt: reading.measuredAt, firmwareVersion: reading.firmwareVersion } });
   }
 }
 
-async function duplicate(device, packet, receivedAt) {
+async function duplicate(device, packet, receivedAt, session) {
   const existing = await Reading.findOne({ deviceRef: device._id, readingId: packet.readingId }).select("+payloadFingerprint");
   if (!existing) return null;
   if (existing.payloadFingerprint !== packet.fingerprint) fail(409, "Reading ID already belongs to another payload");
-  await markContact(device, receivedAt, existing);
+  await markContact(device, receivedAt, existing, session);
   return { reading: existing, device, duplicate: true };
 }
 
@@ -119,24 +124,24 @@ telemetryRouter.get("/config", wrap(async (req, res) => {
   res.json(configuration(device));
 }));
 
-telemetryRouter.post("/readings", wrap(async (req, res) => {
+async function ingestReading(req, res, authenticateDevice, session) {
   const receivedAt = new Date();
-  const verifier = bearer(req);
   const packet = readPacket(req.body);
-  const initial = await authenticate(packet.deviceId, verifier);
+  if (session && (packet.origin !== "wokwi" || packet.mode !== "demo")) fail(403, "Wokwi sessions accept demo telemetry only");
+  const initial = await authenticateDevice(packet.deviceId);
   const originTank = await getTank(initial, packet.origin, req.secure);
-  let result = await duplicate(initial, packet, receivedAt);
+  let result = await duplicate(initial, packet, receivedAt, session);
   if (!result) {
     const age = +receivedAt - +packet.measuredAt;
     if (age < -futureToleranceMs || age > maxAgeMs) fail(400, "Measurement timestamp is too far in the future or past");
     if (initial.assignmentChangedAt && packet.measuredAt < initial.assignmentChangedAt) fail(409, "Measurement predates the current assignment");
     const decision = await predict(packet.values);
     result = await mutate(async () => {
-      const device = await authenticate(packet.deviceId, verifier);
+      const device = await authenticateDevice(packet.deviceId);
       const tank = await getTank(device, packet.origin, req.secure);
       if (String(tank._id) !== String(originTank._id) ||
           (device.assignmentChangedAt && packet.measuredAt < device.assignmentChangedAt)) fail(409, "The device assignment changed");
-      const prior = await duplicate(device, packet, receivedAt);
+      const prior = await duplicate(device, packet, receivedAt, session);
       if (prior) return prior;
       let reading;
       try {
@@ -149,11 +154,11 @@ telemetryRouter.post("/readings", wrap(async (req, res) => {
         });
       } catch (error) {
         if (error.code !== 11000) throw error;
-        const raced = await duplicate(device, packet, receivedAt);
+        const raced = await duplicate(device, packet, receivedAt, session);
         if (!raced) throw error;
         return raced;
       }
-      await markContact(device, receivedAt, reading);
+      await markContact(device, receivedAt, reading, session);
       return { device, reading, tankCode: tank.code, duplicate: false };
     });
   }
@@ -163,6 +168,11 @@ telemetryRouter.post("/readings", wrap(async (req, res) => {
     prediction: result.reading.prediction, receivedAt: result.reading.receivedAt,
     configuration: configuration(result.device),
   });
+}
+
+telemetryRouter.post("/readings", wrap((req, res) => {
+  const verifier = bearer(req);
+  return ingestReading(req, res, (id) => authenticate(id, verifier));
 }));
 
-module.exports = { telemetryRouter };
+module.exports = { telemetryRouter, ingestReading };
