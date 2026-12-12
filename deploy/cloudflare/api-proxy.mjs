@@ -27,16 +27,31 @@ export default {
     const clientIp = request.headers.get("CF-Connecting-IP");
     if (clientIp) headers.set("X-Forwarded-For", clientIp);
 
-    const origin = new URL("http://127.0.0.1");
+    const managedOrigin = env.RENDER_ORIGIN;
+    let origin;
+    try {
+      origin = new URL(managedOrigin || "http://127.0.0.1");
+      if (managedOrigin) {
+        if (origin.protocol !== "https:" || !origin.hostname.endsWith(".onrender.com") ||
+            origin.origin !== managedOrigin || !/^[a-f0-9]{64}$/.test(env.RENDER_RELAY_TOKEN || "")) {
+          return problem("Origin unavailable", 503);
+        }
+        headers.set("X-AquaAlert-Relay", env.RENDER_RELAY_TOKEN);
+        if (clientIp) headers.set("X-AquaAlert-Client-IP", clientIp);
+      }
+    } catch {
+      return problem("Origin unavailable", 503);
+    }
     origin.pathname = incoming.pathname;
     origin.search = incoming.search;
     try {
-      const response = await env.AQUAALERT_ORIGIN.fetch(origin.toString(), {
+      const fetchOrigin = managedOrigin ? fetch : env.AQUAALERT_ORIGIN.fetch.bind(env.AQUAALERT_ORIGIN);
+      const response = await fetchOrigin(origin.toString(), {
         method: request.method,
         headers,
         body: request.body,
         redirect: "manual",
-        signal: AbortSignal.timeout(15000),
+        signal: AbortSignal.timeout(managedOrigin ? 90000 : 15000),
       });
       const responseHeaders = new Headers(response.headers);
       responseHeaders.set("Cache-Control", "no-store");
