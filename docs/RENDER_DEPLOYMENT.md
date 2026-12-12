@@ -1,4 +1,4 @@
-# Render Free staging and cutover
+# Render Free deployment and rollback
 
 The Render origin is prepared in `deploy/render/start.cjs`. Cloudflare Pages and the public Workers API URL remain in place. During cutover, the same Worker forwards requests to Render over HTTPS. The Render ingress authenticates that hop using a shared secret and sends sanitized requests to Express on loopback. The public Render host exposes only `GET /healthz` without the relay credential. Express retains its HTTPS guard, device and staff authentication, Atlas persistence and embedded Random Forest.
 
@@ -13,12 +13,18 @@ The Render origin is prepared in `deploy/render/start.cjs`. Cloudflare Pages and
 
 Set `RENDER_ORIGIN` to the exact Render HTTPS origin in the existing Worker and set `RENDER_RELAY_TOKEN` as a Worker secret with the same value. Keep deployments limited to `aquaalert-api`. Verify the existing public API and Pages tank URL, role-scoped login, readings in Atlas, automatic alerts, maintenance workflow and the QR route before declaring success. Record a cold request after at least 15 minutes with no traffic, followed by a warm request. Measure both time to readiness and peak memory/CPU if the workspace exposes those metrics.
 
-If needed, roll back the Worker to the verified Tunnel-backed version. Restoring the Worker route does not require a Pages upload or a database rollback. Keep the Wokwi serial relay available.
+The manual rollback target is Worker version `0033ee95-70d0-48ab-9e07-872e23350f32`. Confirm the [Windows origin and Tunnel connector](CLOUDFLARE_DEPLOYMENT.md) are online, then select that version in the `aquaalert-api` Worker's Deployments tab. The same Pages site, MongoDB Atlas cluster and Wokwi serial relay work with either origin.
 
 ## Free-tier limits
 
-One idle web service sleeps after 15 minutes and can take about a minute to wake. Free instance hours are shared by the workspace. The filesystem is ephemeral and outbound database traffic is subject to Render's limits. Rotate the API key used for setup after provisioning. [Render Free limits](https://render.com/docs/free)
+The Free service sleeps after 15 idle minutes and can take about a minute to wake. The deployed frontend has a 12-second API timeout. If the first action times out after an idle period, wait for [API health](https://aquaalert-api.aman06052004.workers.dev/healthz) to return `{"status":"ok"}`, then retry. Wake the API before starting the Wokwi demonstration. The workspace shares 750 Free instance hours each month. The filesystem is ephemeral and Render can suspend a Free service that exceeds traffic limits. Atlas keeps the application data. [Render Free limits](https://render.com/docs/free)
 
-## Verified so far
+## Verification
 
-Local tests cover the Render ingress credential, spoofed forwarded headers and the Worker's HTTPS Render forwarding. The separate Singapore service `aquaalert-api` exists on the Free plan. The dedicated Atlas project has a database-scoped Render user and only the service's two published Render outbound ranges in addition to the existing rollback origin. The initial Render deployment failed. Its hosted runtime secrets are pending because the API key was denied service and environment-variable writes. The existing public route still uses the Windows Tunnel.
+The separate Singapore service [aquaalert-api](https://aquaalert-api.onrender.com/healthz) is live on the Free plan. The dedicated Atlas project has a database-scoped Render user and the service's two published outbound ranges alongside the existing rollback origin. The initial start failed before secrets were configured. The next deployment ran Express and the embedded Random Forest without the laptop in the request path.
+
+Direct Render tests passed for Atlas health, unsigned origin rejection, Admin/Operator/Worker authentication, scoped access, device credentials, the model card and public tank status. A private Wokwi relay sent six real simulator readings to Render and received six HTTP 201 responses. A direct Atlas query verified all six. At pH 4.20 the forest predicted Moderate and the threshold override applied Poor. The automatic alert completed the worker workflow after pH 7.41 readings restored normal conditions. Attempting early resolution returned 409. The public feed retained Wokwi provenance.
+
+During this rehearsal Render reported about 55 MiB peak sampled memory against the 512 MiB limit and 0.020 peak sampled CPU. These are measurements of the demonstration workload. The service remained healthy during both ML inference and staff actions.
+
+After 16 minutes without application requests, the first direct Render health check returned HTTP 200 with healthy JSON in 18.7 seconds. The next request returned 200 in 219 ms. The active [public API](https://aquaalert-api.aman06052004.workers.dev/healthz) was then switched to Render. Post-cutover checks passed for all three staff roles, unsigned device rejection and signed device configuration, embedded model metadata, resolved worker task, CORS and [AQ-707](https://aquaalert.pages.dev/public/tank/AQ-707) with Wokwi provenance.

@@ -48,6 +48,7 @@ Checked items reflect verified work. Unchecked items remain open.
 - [x] Verify the hosted profile locally with an isolated MongoDB database, embedded model, CORS, authenticated telemetry and deduplication.
 - [x] Provision the separate Atlas Free cluster, verify the Atlas-backed origin and publish the frontend. Verify hosted staff roles and persistence across an origin restart.
 - [x] Verify actual ESP32 readings from Wokwi CI via a private authenticated HTTPS relay. Match the potentiometer change on the hosted dashboards and complete the resulting maintenance incident.
+- [x] Verify Render Free Singapore independently of Windows. Test Atlas connectivity, HTTPS auth, six Wokwi uploads, embedded inference, recovery and idle startup. Switch the existing Worker after passing those checks and verify the public AQ-707 route. See [Render deployment](RENDER_DEPLOYMENT.md).
 - [ ] Verify direct authenticated ESP32 HTTPS without a serial relay.
 - [ ] Verify public portal across English/Hindi, normal/attention/stale/unavailable states, clear measurement units, advisory, mobile overflow and accessible status text. Verify successful complaint gives a reference without a protected read.
 - [ ] Verify station/date filters, parameter trend, incident and reporting history and CSV counts directly against stored records. Confirm no simulated records are mistaken for physical records.
@@ -62,4 +63,3 @@ Checked items reflect verified work. Unchecked items remain open.
 
 - [ ] Rehearse landing → Admin → village/tank → Wokwi telemetry → abnormal reading → alert → worker assignment → QR → normal reading → worker submits → Admin verifies → incident history.
 - [ ] Rehearse the local fallback with seeded records and the software simulator. Capture timestamps, screenshots and a genuine confusion matrix. Present hardware explicitly as a future device concept.
-- [ ] If a staging deployment is approved, test Atlas network scope, build and cold startup, execution limits, HTTPS auth, MQTT gateway or HTTP transport, direct QR and phone scan away from the development machine. Record what passed and what remains blocked.

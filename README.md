@@ -8,11 +8,11 @@ MCA capstone for monitoring six water-quality sensor values, tracking incidents 
 
 ## Architecture
 
-**Hosted.** Cloudflare Pages serves React. A Cloudflare Worker relays HTTPS requests through a private VPC Service and named Tunnel to Express on the Windows origin. Express uses MongoDB Atlas M0 and the embedded JavaScript export of Random Forest v2.0.0. The browser polls while visible. The API depends on the origin computer, network and Tunnel staying online.
+**Hosted.** Cloudflare Pages serves React. The public Cloudflare Worker forwards HTTPS requests to Express on Render Free in Singapore. Express uses MongoDB Atlas M0 and the embedded JavaScript export of Random Forest v2.0.0. The browser polls while visible. Render sleeps after 15 idle minutes. In the cold-start test, API health took 18.7 seconds, followed by 219 ms warm. See the [deployment and rollback guide](docs/RENDER_DEPLOYMENT.md).
 
 **Local.** React and Express use local MongoDB, the FastAPI model and Socket.IO. The optional software simulator and loopback MQTT broker serve the isolated demo. See [local setup](docs/LOCAL_SETUP.md) and [the API reference](docs/API_REFERENCE.md).
 
-**Wokwi demo.** The ESP32 generates real simulator frames, and the private local relay forwards them over authenticated HTTPS. Seven readings were verified in Atlas, including the pH change, threshold override and resolved maintenance incident. Direct ESP32 TLS over Wokwi remains unresolved. See the [manual demo commands](docs/WOKWI_SETUP.md#run-the-verified-wokwi-demo) and [Phase 7 report](docs/PHASE_7_REPORT.md).
+**Wokwi demo.** The ESP32 generates simulated sensor frames. The private local relay forwards them over authenticated HTTPS. Six frames reached Render with HTTP 201 and were verified in Atlas, including the low-pH alert and recovery readings. Direct ESP32 TLS over Wokwi remains unresolved. See the [manual demo commands](docs/WOKWI_SETUP.md#run-the-verified-wokwi-demo) and [Phase 7 report](docs/PHASE_7_REPORT.md).
 
 ## Setup and deployment
 

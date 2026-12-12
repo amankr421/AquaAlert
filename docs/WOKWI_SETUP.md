@@ -84,7 +84,7 @@ The public project stays Serial-only. In the private CI rehearsal, the simulated
 
 ## Run the verified Wokwi demo
 
-On the original Windows origin, verify the [API health](https://aquaalert-api.aman06052004.workers.dev/healthz). If the origin was restarted, see [the restart commands](PRODUCTION_CONFIGURATION.md#restart-on-the-origin-computer). In PowerShell, use the existing encrypted CLI authorization and private demo build.
+On the Windows computer with the private Wokwi build, open [API health](https://aquaalert-api.aman06052004.workers.dev/healthz) and wait for `{"status":"ok"}` before starting Wokwi. The computer runs the demo relay. The Render backend runs separately. In PowerShell, use the existing encrypted CLI authorization and private demo build.
 
 ```powershell
 $demo = Join-Path $env:LOCALAPPDATA 'AquaAlert/Hosted/Wokwi'

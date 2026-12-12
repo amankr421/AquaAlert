@@ -1,6 +1,6 @@
 # Cloudflare deployment
 
-The AquaAlert route is Cloudflare Pages → HTTPS Worker relay → private VPC Service and named Tunnel → loopback Node/Express → Atlas. The origin uses the embedded release model and preserves the existing API and bcrypt hashes. Local MQTT, Socket.IO and FastAPI use the local profile. See the [Phase 7 report](PHASE_7_REPORT.md) for service status and [deployment findings](DEPLOYMENT_FEASIBILITY.md) for the Worker compatibility tests.
+The public Cloudflare Pages and Worker URLs now use the [Render Free origin](RENDER_DEPLOYMENT.md). This guide documents the original manual rollback path through the private VPC Service and named Tunnel to Windows Node/Express. Both origins use Atlas and the embedded release model. Local MQTT, Socket.IO and FastAPI use the local profile. See the [Phase 7 report](PHASE_7_REPORT.md) for test results.
 
 ## Prepare the origin
 
