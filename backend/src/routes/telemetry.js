@@ -12,6 +12,7 @@ const telemetryRouter = Router();
 const modes = ["demo", "normal", "critical"];
 const reasons = ["scheduled", "transition", "manual"];
 const packetKeys = ["deviceId", "readingId", "measuredAt", "firmwareVersion", "mode", "origin", "reason", "values"];
+const browserKeys = new Set([...packetKeys, "sampleAgeMs"]);
 const roster = new Set(packetKeys);
 const wokwiMax = { ph: 14, turbidity: 20, temp: 50, tds: 2000, conductivity: 3000, do: 16 };
 const futureToleranceMs = 60000;
@@ -40,9 +41,10 @@ async function authenticate(deviceId, verifier) {
   return device;
 }
 
-function readPacket(body) {
+function readPacket(body, browserSession) {
+  const allowed = browserSession ? browserKeys : roster;
   if (!body || typeof body !== "object" || Array.isArray(body) ||
-      Object.keys(body).some((key) => !roster.has(key)) || packetKeys.some((key) => !Object.hasOwn(body, key))) {
+      Object.keys(body).some((key) => !allowed.has(key)) || packetKeys.some((key) => !Object.hasOwn(body, key))) {
     fail(400, "Unexpected or missing telemetry fields");
   }
   const deviceId = deviceCode(body.deviceId, "device ID");
@@ -68,7 +70,11 @@ function readPacket(body) {
   const fingerprint = createHash("sha256").update(JSON.stringify([
     measuredAt, body.firmwareVersion, body.mode, body.origin, body.reason, ordered,
   ])).digest("hex");
-  return { deviceId, readingId: body.readingId, measuredAt, firmwareVersion: body.firmwareVersion,
+  const sampleAgeMs = body.sampleAgeMs;
+  if (Object.hasOwn(body, "sampleAgeMs") && (!Number.isSafeInteger(sampleAgeMs) || sampleAgeMs < 0)) {
+    fail(400, "Invalid Wokwi sample age");
+  }
+  return { deviceId, readingId: body.readingId, measuredAt, sampleAgeMs, firmwareVersion: body.firmwareVersion,
     mode: body.mode, origin: body.origin, reason: body.reason, values: ordered, fingerprint };
 }
 
@@ -127,7 +133,7 @@ telemetryRouter.get("/config", wrap(async (req, res) => {
 
 async function ingestReading(req, res, authenticateDevice, session) {
   const receivedAt = new Date();
-  const packet = readPacket(req.body);
+  const packet = readPacket(req.body, Boolean(session));
   if (session && (packet.origin !== "wokwi" || packet.mode !== "demo")) fail(403, "Wokwi sessions accept demo telemetry only");
   const initial = await authenticateDevice(packet.deviceId);
   const originTank = await getTank(initial, packet.origin, req.secure);
@@ -135,13 +141,16 @@ async function ingestReading(req, res, authenticateDevice, session) {
   if (!result) {
     const age = +receivedAt - +packet.measuredAt;
     if (age < -futureToleranceMs || age > maxAgeMs) fail(400, "Measurement timestamp is too far in the future or past");
-    if (initial.assignmentChangedAt && packet.measuredAt < initial.assignmentChangedAt) fail(409, "Measurement predates the current assignment");
+    const clockAdjusted = session && packet.sampleAgeMs !== undefined;
+    if (clockAdjusted && packet.sampleAgeMs > 10_000) fail(422, "Wokwi sample aged out before transmission");
+    const measuredAt = clockAdjusted ? new Date(+receivedAt - packet.sampleAgeMs) : packet.measuredAt;
+    if (initial.assignmentChangedAt && measuredAt < initial.assignmentChangedAt) fail(409, "Measurement predates the current assignment");
     const decision = await predict(packet.values);
     result = await mutate(async () => {
       const device = await authenticateDevice(packet.deviceId);
       const tank = await getTank(device, packet.origin, req.secure);
       if (String(tank._id) !== String(originTank._id) ||
-          (device.assignmentChangedAt && packet.measuredAt < device.assignmentChangedAt)) fail(409, "The device assignment changed");
+          (device.assignmentChangedAt && measuredAt < device.assignmentChangedAt)) fail(409, "The device assignment changed");
       const prior = await duplicate(device, packet, receivedAt, session);
       if (prior) return prior;
       let reading;
@@ -149,7 +158,8 @@ async function ingestReading(req, res, authenticateDevice, session) {
         reading = await Reading.create({
           ...packet.values, ...decision, device_id: packet.deviceId, deviceRef: device._id,
           tankId: tank._id, villageId: tank.villageId, latitude: tank.latitude, longitude: tank.longitude,
-          readingId: packet.readingId, measuredAt: packet.measuredAt, receivedAt, firmwareVersion: packet.firmwareVersion,
+          readingId: packet.readingId, measuredAt, receivedAt, firmwareVersion: packet.firmwareVersion,
+          ...(clockAdjusted && { simulatorMeasuredAt: packet.measuredAt }),
           monitoringMode: packet.mode, origin: packet.origin, reportReason: packet.reason,
           payloadFingerprint: packet.fingerprint,
         });

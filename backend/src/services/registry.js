@@ -133,7 +133,8 @@ const credentialVerifier = (credential) => crypto.createHash("sha256").update(cr
 
 function freshnessWindowMs(device) {
   const interval = device.reportingIntervalSec * 1000;
-  return interval + Math.max(5000, interval / 4);
+  const window = interval + Math.max(5000, interval / 4);
+  return device.demo && device.allowedOrigin === "wokwi" && device.mode === "demo" ? Math.max(window, 20_000) : window;
 }
 
 function publicDevice(device, now = Date.now()) {

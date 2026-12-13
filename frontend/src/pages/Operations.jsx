@@ -32,7 +32,7 @@ export default function Alerts() {
   const [village, setVillage] = useState("");
   const section = views.find(([key]) => key === view);
   const result = useQuery("/alerts?" + query({ ...section[2], limit: 100, q: search.trim(), villageId: village,
-    ...(status && !section[2].status ? { status } : {}) }), { refreshMs: 30000 });
+    ...(status && !section[2].status ? { status } : {}) }), { refreshMs: 15000 });
   const staff = useQuery(admin ? "/admin/users?role=Worker&limit=100" : null);
   useEffect(() => { if (revision) result.reload(); }, [revision, result.reload]);
   const workers = new Map((staff.data?.items || []).map((user) => [user.id, user.name]));

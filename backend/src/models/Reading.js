@@ -6,6 +6,7 @@ const readingSchema = new mongoose.Schema(
     deviceRef: { type: mongoose.Schema.Types.ObjectId, ref: "Device", default: null },
     readingId: String,
     measuredAt: Date,
+    simulatorMeasuredAt: Date,
     receivedAt: Date,
     firmwareVersion: String,
     monitoringMode: { type: String, enum: ["demo", "normal", "critical"] },

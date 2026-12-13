@@ -9,6 +9,7 @@ const { bootstrapAdmin } = require("../scripts/bootstrap-admin");
 const { Device, Tank, Village } = require("../src/services/registry");
 const { Pairing } = require("../src/services/wokwi-pairing");
 const Alert = require("../src/models/Alert");
+const Reading = require("../src/models/Reading");
 const { localMongoUri } = require("../src/config");
 
 test("browser pairing is single-use and device-scoped, expires and can be disconnected", async () => {
@@ -66,6 +67,17 @@ test("browser pairing is single-use and device-scoped, expires and can be discon
     assert(+activity > +beforeUpload);
     assert(await Alert.exists({ tankId: tank._id, status: "open" }));
     await post("/api/wokwi/readings", packet, 200, session.credential);
+    const skewed = { ...packet, readingId: "browser-skewed", measuredAt: new Date(Date.now() - 62_000).toISOString(),
+      sampleAgeMs: 50, values: { ph: 14, turbidity: 20, temp: 50, tds: 2000, conductivity: 3000, do: 16 } };
+    await post("/api/wokwi/readings", { ...skewed, sampleAgeMs: 10_001 }, 422, session.credential);
+    assert.equal((await post("/api/wokwi/readings", skewed, 201, session.credential)).prediction, "Poor");
+    const saved = await Reading.findOne({ readingId: skewed.readingId });
+    assert.equal(saved.simulatorMeasuredAt.toISOString(), skewed.measuredAt);
+    assert.equal(+saved.receivedAt - +saved.measuredAt, 50);
+    assert.equal(await Alert.countDocuments({ tankId: tank._id, villageId: village._id, deviceRef: device._id,
+      level: "Poor", active: true, condition: { $in: ["ph:high", "turbidity:high", "tds:high"] } }), 3);
+    await post("/api/wokwi/readings", { ...skewed, sampleAgeMs: 100 }, 200, session.credential);
+    assert.equal(await Alert.countDocuments({ tankId: tank._id, condition: "ph:high", active: true }), 1);
     await Device.updateOne({ _id: device._id }, { $set: { "wokwiSession.lastSeenAt": new Date(Date.now() - 91_000) } });
     await post("/api/wokwi/readings", packet, 401, session.credential);
     await post("/api/wokwi/claim", { ...claim, proof: randomBytes(32).toString("hex") }, 401);

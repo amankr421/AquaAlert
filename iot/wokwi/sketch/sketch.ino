@@ -171,7 +171,7 @@ void applySettings(JsonVariantConst configuration) {
   }
 }
 
-String makeBody(const Packet& packet, const char* readingId, const char* deviceId = AQUA_DEVICE_ID) {
+String makeBody(const Packet& packet, const char* readingId, const char* deviceId = AQUA_DEVICE_ID, int32_t sampleAgeMs = -1) {
   const time_t utcSeconds = static_cast<time_t>(packet.measuredEpochMs / 1000);
   tm utc{};
   gmtime_r(&utcSeconds, &utc);
@@ -187,6 +187,7 @@ String makeBody(const Packet& packet, const char* readingId, const char* deviceI
   body["mode"] = modeName(packet.mode);
   body["origin"] = "wokwi";
   body["reason"] = reasonName(packet.reason);
+  if (sampleAgeMs >= 0) body["sampleAgeMs"] = sampleAgeMs;
   JsonObject values = body["values"].to<JsonObject>();
   for (size_t i = 0; i < sensorCount; ++i) values[fieldName[i]] = packet.values.sensor[i];
   String output;

@@ -183,7 +183,8 @@ function RegistryView({ entity, initialTank }) {
   const deferred = useDeferredValue(text.trim());
   const data = overview.data;
   const filters = { q: deferred, status, page, limit: 12, villageId: village, tankId: tank, mode, district: region.trim() };
-  const result = useQuery(quality ? null : "/" + entity + "?" + query(filters));
+  const result = useQuery(quality ? null : "/" + entity + "?" + query(filters),
+    { refreshMs: entity === "devices" ? 15000 : 0 });
   const list = quality ? (data?.tanks || []).filter((item) => item.status === quality && status !== "archived"
     && (!village || item.villageId === village) && [item.name, item.code].some((value) => value.toLowerCase().includes(deferred.toLowerCase()))) : null;
   const rows = list?.slice((page - 1) * 12, page * 12) || result.data?.items || [];

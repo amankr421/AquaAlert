@@ -107,7 +107,12 @@ void runBrowserPairing() {
     }
     char id[33];
     snprintf(id, sizeof(id), "%s-%lu", bootId, static_cast<unsigned long>(packet.sequence));
-    const int status = post("/api/wokwi/readings", makeBody(packet, id, deviceId.c_str()), credential, reply);
+    const uint32_t age = millis() - packet.sampleTick;
+    if (age > 10000) {
+      removePacket(packet.sequence);
+      continue;
+    }
+    const int status = post("/api/wokwi/readings", makeBody(packet, id, deviceId.c_str(), age), credential, reply);
     if ((status == 200 || status == 201) && strcmp(reply["readingId"] | "", id) == 0) {
       removePacket(packet.sequence);
       retry.reset();
@@ -120,7 +125,7 @@ void runBrowserPairing() {
     } else if (status == 403) {
       Serial.println("Telemetry forbidden (HTTP 403). Check that the selected demo device is still eligible.");
       break;
-    } else if (status == 400 || status == 409 || status == 413) {
+    } else if (status == 400 || status == 409 || status == 413 || status == 422) {
       removePacket(packet.sequence);
       Serial.printf("Reading rejected (%d).\n", status);
     } else {
