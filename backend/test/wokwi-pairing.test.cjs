@@ -54,25 +54,38 @@ test("browser pairing is single-use and device-scoped, expires and can be discon
     await post(approve, { code: pending.code }, 200, admin, true);
     await post(approve, { code: pending.code }, 404, admin, true);
     const session = await post("/api/wokwi/claim", claim, 200);
+    const beforeUpload = new Date(Date.now() - 30_000);
+    await Device.updateOne({ _id: device._id }, { $set: { "wokwiSession.lastSeenAt": beforeUpload } });
     const packet = { deviceId: device.deviceId, readingId: "browser-0001", measuredAt: new Date().toISOString(),
       firmwareVersion: "test", mode: "demo", origin: "wokwi", reason: "transition",
       values: { ph: 4.2, turbidity: 0.4, temp: 22, tds: 200, conductivity: 400, do: 8 } };
     await post("/api/wokwi/readings", { ...packet, deviceId: physical.deviceId }, 401, session.credential);
     await post("/api/wokwi/readings", { ...packet, origin: "physical" }, 403, session.credential);
     assert.equal((await post("/api/wokwi/readings", packet, 201, session.credential)).prediction, "Poor");
+    const activity = (await Device.findById(device._id).select("+wokwiSession")).wokwiSession.lastSeenAt;
+    assert(+activity > +beforeUpload);
     assert(await Alert.exists({ tankId: tank._id, status: "open" }));
     await post("/api/wokwi/readings", packet, 200, session.credential);
     await Device.updateOne({ _id: device._id }, { $set: { "wokwiSession.lastSeenAt": new Date(Date.now() - 91_000) } });
     await post("/api/wokwi/readings", packet, 401, session.credential);
+    await post("/api/wokwi/claim", { ...claim, proof: randomBytes(32).toString("hex") }, 401);
+    const resumed = await post("/api/wokwi/claim", claim, 200);
+    assert.notEqual(resumed.credential, session.credential);
+    assert.equal(resumed.expiresAt, session.expiresAt);
+    await post("/api/wokwi/readings", packet, 401, session.credential);
+    await post("/api/wokwi/readings", packet, 200, resumed.credential);
+    assert.equal((await post("/api/wokwi/claim", claim, 200)).credential, resumed.credential);
 
     const restart = await post("/api/wokwi/start", { proof: randomBytes(32).toString("hex") }, 201);
     assert.notEqual(restart.code, pending.code);
     await post(approve, { code: restart.code }, 200, admin, true);
+    await post("/api/wokwi/claim", claim, 401);
     const next = await post("/api/wokwi/start", { proof }, 201);
     await post(approve, { code: next.code }, 200, admin, true);
     const connected = await post("/api/wokwi/claim", { requestId: next.requestId, proof }, 200);
     await post(disconnect, {}, 204, admin, true);
     await post("/api/wokwi/readings", packet, 401, connected.credential);
+    await post("/api/wokwi/claim", { requestId: next.requestId, proof }, 401);
     await Pairing.updateOne({ _id: next.requestId }, { $set: { expiresAt: new Date(0) } });
     await post("/api/wokwi/claim", { requestId: next.requestId, proof }, 401);
   } finally {

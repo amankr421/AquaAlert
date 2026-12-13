@@ -8,6 +8,7 @@ const deviceSchema = new Schema({
   credentialVerifier: { type: String, required: true, select: false },
   wokwiSession: { type: new Schema({
     requestId: Schema.Types.ObjectId,
+    leaseId: String,
     expiresAt: Date,
     lastSeenAt: Date,
   }, { _id: false }), select: false },

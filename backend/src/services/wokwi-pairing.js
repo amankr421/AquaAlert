@@ -19,8 +19,8 @@ const deviceScope = { status: "active", demo: true, allowedOrigin: "wokwi", mode
   samplingIntervalSec: 5, reportingIntervalSec: 5 };
 const hash = (text) => createHash("sha256").update(text).digest();
 
-function sessionProof(id) {
-  return createHmac("sha256", jwtSecret()).update("aquaalert:wokwi:session:v1:" + id).digest();
+function sessionProof(id, leaseId) {
+  return createHmac("sha256", jwtSecret()).update("aquaalert:wokwi:session:v1:" + id + (leaseId ? ":" + leaseId : "")).digest();
 }
 
 function proofFrom(value) {
@@ -45,20 +45,19 @@ async function approvePairing(deviceId, submitted, adminId) {
       fail(409, "Select an active Wokwi demo device in 5-second demo mode, assigned to an active demo tank");
     }
     const now = new Date();
-    const request = await Pairing.findOneAndUpdate({ codeHash: hash(code).toString("hex"),
-      device: null, expiresAt: { $gt: now } }, { $set: { device: device._id, approvedBy: adminId } });
-    if (!request) fail(404, "Pairing code expired, was already used, or was not found");
     const expiresAt = new Date(+now + sessionMs);
+    const request = await Pairing.findOneAndUpdate({ codeHash: hash(code).toString("hex"),
+      device: null, expiresAt: { $gt: now } }, { $set: { device: device._id, approvedBy: adminId, expiresAt } });
+    if (!request) fail(404, "Pairing code expired, was already used, or was not found");
     await Device.updateOne({ _id: device._id }, { $set: {
-      wokwiSession: { requestId: request._id, expiresAt, lastSeenAt: now },
+      wokwiSession: { requestId: request._id, leaseId: randomBytes(12).toString("hex"), expiresAt, lastSeenAt: now },
     } });
     return { expiresAt };
   });
 }
 
-function activeSession(requestId, now = new Date()) {
-  return { ...deviceScope, "wokwiSession.requestId": requestId,
-    "wokwiSession.expiresAt": { $gt: now }, "wokwiSession.lastSeenAt": { $gt: new Date(+now - idleMs) } };
+function diagnostic(reason, lastSeenAt) {
+  console.info("Wokwi session", reason, lastSeenAt ? `idleMs=${Date.now() - +lastSeenAt}` : "");
 }
 
 async function claimPairing(requestId, proof) {
@@ -66,23 +65,56 @@ async function claimPairing(requestId, proof) {
   const request = await Pairing.findOne({ _id: requestId, expiresAt: { $gt: new Date() } }).lean();
   if (!request || !timingSafeEqual(provided, Buffer.from(request.proofHash, "hex"))) fail(401, "Pairing request expired or invalid");
   if (!request.device) return null;
-  const device = await Device.findOne({ _id: request.device, ...activeSession(requestId) }).select("+wokwiSession").lean();
-  if (!device) fail(401, "Pairing has expired or was disconnected");
-  return { deviceId: device.deviceId, credential: `wp1.${requestId}.${sessionProof(requestId).toString("hex")}`,
-    expiresAt: device.wokwiSession.expiresAt };
+  return mutate(async () => {
+    const now = new Date();
+    const scope = { _id: request.device, ...deviceScope, "wokwiSession.requestId": requestId,
+      "wokwiSession.expiresAt": { $gt: now } };
+    const device = await Device.findOne(scope).select("+wokwiSession").lean();
+    if (!device || !await Tank.exists({ _id: device.tankId, demo: true, status: "active" })) {
+      fail(401, "Pairing has expired or was disconnected");
+    }
+    const state = device.wokwiSession;
+    if (+now - +state.lastSeenAt >= idleMs) {
+      const leaseId = randomBytes(12).toString("hex");
+      const updated = await Device.updateOne({ ...scope, "wokwiSession.leaseId": state.leaseId ?? null }, { $set: {
+        "wokwiSession.leaseId": leaseId, "wokwiSession.lastSeenAt": now,
+      } });
+      if (!updated.matchedCount) fail(401, "Pairing has expired or was disconnected");
+      diagnostic("resumed", state.lastSeenAt);
+      state.leaseId = leaseId;
+    }
+    const lease = state.leaseId ? `.${state.leaseId}` : "";
+    return { deviceId: device.deviceId, credential: `wp1.${requestId}${lease}.${sessionProof(requestId, state.leaseId).toString("hex")}`,
+      expiresAt: state.expiresAt };
+  });
 }
 
 function sessionId(authorization) {
-  const match = authorization?.match(/^Bearer wp1\.([a-f0-9]{24})\.([a-f0-9]{64})$/);
-  if (!match || !timingSafeEqual(Buffer.from(match[2], "hex"), sessionProof(match[1]))) {
+  const match = authorization?.match(/^Bearer wp1\.([a-f0-9]{24})(?:\.([a-f0-9]{24}))?\.([a-f0-9]{64})$/);
+  if (!match || !timingSafeEqual(Buffer.from(match[3], "hex"), sessionProof(match[1], match[2]))) {
+    diagnostic("invalid_bearer");
     fail(401, "Invalid Wokwi session");
   }
-  return match[1];
+  return { requestId: match[1], leaseId: match[2] ?? null };
 }
 
-async function authenticateSession(requestId, deviceId) {
-  const device = await Device.findOne({ deviceId, ...activeSession(requestId) }).select("+credentialVerifier").lean();
-  if (!device) fail(401, "Wokwi session expired, disconnected, or assigned to another device");
+async function authenticateSession(session, deviceId) {
+  const device = await Device.findOne({ deviceId, ...deviceScope, "wokwiSession.requestId": session.requestId,
+    "wokwiSession.leaseId": session.leaseId }).select("+credentialVerifier +wokwiSession").lean();
+  if (!device) {
+    diagnostic("revoked_replaced_or_ineligible");
+    fail(401, "Wokwi session disconnected or replaced");
+  }
+  const now = Date.now();
+  const { expiresAt, lastSeenAt } = device.wokwiSession;
+  if (+expiresAt <= now) {
+    diagnostic("lifetime_expired", lastSeenAt);
+    fail(401, "Wokwi pairing reached its 45-minute limit");
+  }
+  if (now - +lastSeenAt >= idleMs) {
+    diagnostic("idle_expired", lastSeenAt);
+    fail(401, "Wokwi connection was idle. Revalidate this run to resume.");
+  }
   return device;
 }
 

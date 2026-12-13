@@ -93,7 +93,8 @@ async function markContact(device, receivedAt, reading, session) {
   const filter = { _id: device._id, status: "active", tankId: device.tankId, credentialVerifier: device.credentialVerifier };
   const contact = { lastCommunicationAt: receivedAt, lastAuthenticatedCommunicationAt: receivedAt };
   if (session) {
-    filter["wokwiSession.requestId"] = session;
+    filter["wokwiSession.requestId"] = session.requestId;
+    filter["wokwiSession.leaseId"] = session.leaseId;
     contact["wokwiSession.lastSeenAt"] = receivedAt;
   }
   await Device.updateOne(filter, { $max: contact });

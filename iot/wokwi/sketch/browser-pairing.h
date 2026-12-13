@@ -57,6 +57,7 @@ void runBrowserPairing() {
   char proof[65];
   for (size_t i = 0; i < sizeof(random); ++i) snprintf(proof + 2 * i, 3, "%02x", unsigned(random[i]));
   String requestId, credential, deviceId;
+  bool reconnecting = false;
   uint64_t startedAt = 0;
   Backoff retry;
   for (;;) {
@@ -81,10 +82,11 @@ void runBrowserPairing() {
         deviceId = reply["deviceId"] | "";
         credential = reply["credential"] | "";
         startedAt = epochMilliseconds();
-        memset(proof, 0, sizeof(proof));
-        Serial.println("Paired. Sending Wokwi readings to AquaAlert.");
+        retry.reset();
+        Serial.println(reconnecting ? "Reconnected. Sending fresh Wokwi readings." : "Paired. Sending Wokwi readings to AquaAlert.");
+        reconnecting = false;
       } else if (status == 401) {
-        Serial.println("Pairing expired or was disconnected. Stop and start the simulation for a new code.");
+        Serial.println("Revalidation rejected (HTTP 401). Pairing expired, was replaced or was disconnected. Start a new run.");
         break;
       } else if (status != 202) {
         Serial.printf("Pairing request unavailable (%d); retrying.\n", status);
@@ -110,8 +112,13 @@ void runBrowserPairing() {
       removePacket(packet.sequence);
       retry.reset();
       Serial.printf("Accepted %s (%d), pH %.2f, prediction %s\n", id, status, packet.values.sensor[0], reply["prediction"] | "unknown");
-    } else if (status == 401 || status == 403) {
-      Serial.println("Session expired or disconnected. Stop and start the simulation to pair again.");
+    } else if (status == 401) {
+      Serial.printf("Upload rejected (HTTP 401): %s. Revalidating this run.\n", reply["error"] | "session validation failed");
+      reconnecting = true;
+      credential = "";
+      retry.reset();
+    } else if (status == 403) {
+      Serial.println("Telemetry forbidden (HTTP 403). Check that the selected demo device is still eligible.");
       break;
     } else if (status == 400 || status == 409 || status == 413) {
       removePacket(packet.sequence);
@@ -121,6 +128,7 @@ void runBrowserPairing() {
       Serial.printf("Reading delivery failed (%d); retrying.\n", status);
     }
   }
+  memset(proof, 0, sizeof(proof));
   tls.stop();
 }
 
