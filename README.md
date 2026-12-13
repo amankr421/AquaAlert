@@ -12,7 +12,7 @@ MCA capstone for monitoring six water-quality sensor values, tracking incidents 
 
 **Local.** React and Express use local MongoDB, the FastAPI model and Socket.IO. The optional software simulator and loopback MQTT broker serve the isolated demo. See [local setup](docs/LOCAL_SETUP.md) and [the API reference](docs/API_REFERENCE.md).
 
-**Wokwi demo.** The ESP32 generates simulated sensor frames. The private local relay forwards them over authenticated HTTPS. Six frames reached Render with HTTP 201 and were verified in Atlas, including the low-pH alert and recovery readings. Direct ESP32 TLS over Wokwi remains unresolved. See the [manual demo commands](docs/WOKWI_SETUP.md#run-the-verified-wokwi-demo) and [Phase 7 report](docs/PHASE_7_REPORT.md).
+**Wokwi demo.** Start the [browser pairing rehearsal](https://wokwi.com/projects/483285947992098817) and approve its one-use code in **Admin → IoT devices → Pair Wokwi**. The ESP32 sends all six simulated readings directly to Render over verified TLS. The existing CLI relay remains available. See the [browser demo steps](docs/WOKWI_SETUP.md#browser-pairing-mode).
 
 ## Setup and deployment
 
