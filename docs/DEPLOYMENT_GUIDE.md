@@ -6,7 +6,7 @@ The production site is [AquaAlert Pages](https://aquaalert.pages.dev/). Its [Clo
 
 1. Work on the development branch and run the production build. Set `VITE_API_URL=https://aquaalert-api.aman06052004.workers.dev`, `VITE_PUBLIC_BASE_URL=https://aquaalert.pages.dev`, and `VITE_LIVE_TRANSPORT=poll` before building. These are public frontend values.
 2. Publish `frontend/dist` to the existing `aquaalert` Pages project. Its direct-upload production label is `main`. This label is independent of the Git source branch.
-3. Open the root, staff login, directory and an existing direct tank URL. Confirm real public data, the API health response and the canonical QR origin. Keep the previous Pages deployment available for rollback. The verified redesign release is [38bdf8b5](https://38bdf8b5.aquaalert.pages.dev/).
+3. Open the root, staff login, directory and an existing direct tank URL. Confirm real public data, the API health response and the canonical QR origin. The current Phase 8 frontend is [512418b0](https://512418b0.aquaalert.pages.dev/). The prior verified redesign release is [38bdf8b5](https://38bdf8b5.aquaalert.pages.dev/).
 
 ```powershell
 npm.cmd run build --prefix frontend
