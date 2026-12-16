@@ -4,6 +4,10 @@
 static_assert(sizeof(AQUA_DEVICE_TOKEN) == 1, "Browser pairing must never embed a device credential");
 
 const char browserOrigin[] = "https://aquaalert-api.onrender.com";
+const char browserHost[] = "aquaalert-api.onrender.com";
+constexpr uint16_t browserPort = 443;
+constexpr int browserConnectMs = 30000;
+constexpr unsigned long browserHandshakeSeconds = 35;
 // Google Trust Services WE1. Verify the current issuer when Render rotates certificates.
 const char browserCA[] = R"PEM(-----BEGIN CERTIFICATE-----
 MIICnzCCAiWgAwIBAgIQf/MZd5csIkp2FV0TttaF4zAKBggqhkjOPQQDAzBHMQsw
@@ -27,20 +31,47 @@ sQIwJonMaAFi54mrfhfoFNZEfuNMSQ6/bIBiNLiyoX46FohQvKeIoJ99cx7sUkFN
 void runBrowserPairing() {
   WiFiClientSecure tls;
   tls.setCACert(browserCA);
-  tls.setHandshakeTimeout(35);
+  tls.setHandshakeTimeout(browserHandshakeSeconds);
   HTTPClient http;
   http.setReuse(true);
-  http.setConnectTimeout(30000);
-  http.setTimeout(25000);
+  http.setConnectTimeout(browserConnectMs);
   http.setFollowRedirects(HTTPC_DISABLE_FOLLOW_REDIRECTS);
 
   auto post = [&](const char* path, const String& body, const String& credential, JsonDocument& reply) {
+    if (!tls.connected()) {
+      IPAddress address;
+      const uint32_t dnsStarted = millis();
+      if (!WiFi.hostByName(browserHost, address)) {
+        Serial.printf("DNS lookup failed for %s after %lu ms.\n", browserHost, static_cast<unsigned long>(millis() - dnsStarted));
+        return -1;
+      }
+      Serial.printf("DNS resolved %s in %lu ms. Opening certificate-verified TLS.\n",
+                    browserHost, static_cast<unsigned long>(millis() - dnsStarted));
+      const uint32_t connectStarted = millis();
+      // Pass the hostname, preserving both SNI and certificate hostname validation.
+      if (!tls.connect(browserHost, browserPort, browserConnectMs)) {
+        char detail[128] = {};
+        const int error = tls.lastError(detail, sizeof(detail));
+        Serial.printf("HTTPS connection failed after %lu ms (TLS %d: %s).\n",
+                      static_cast<unsigned long>(millis() - connectStarted), error, detail);
+        tls.stop();
+        return -1;
+      }
+      Serial.printf("Verified TLS established in %lu ms.\n", static_cast<unsigned long>(millis() - connectStarted));
+    }
     if (!http.begin(tls, String(browserOrigin) + path)) return -1;
+    http.setTimeout(25000);
     http.addHeader("Content-Type", "application/json");
     if (credential.length()) http.addHeader("Authorization", "Bearer " + credential);
     int status = http.POST(body);
-    if (status >= 200 && status <= 599 && deserializeJson(reply, http.getString()) && status < 300) status = -1;
+    if (status >= 200 && status <= 599 && deserializeJson(reply, http.getString()) && status < 300) {
+      Serial.printf("Invalid HTTPS response for %s (HTTP %d).\n", path, status);
+      status = -1;
+    } else if (status < 0) {
+      Serial.printf("HTTP transfer failed for %s (%d).\n", path, status);
+    }
     http.end();
+    if (status < 0) tls.stop();
     return status;
   };
 
@@ -49,8 +80,10 @@ void runBrowserPairing() {
   WiFi.begin(AQUA_WIFI_SSID, AQUA_WIFI_PASSWORD, AQUA_WIFI_CHANNEL);
   while (WiFi.status() != WL_CONNECTED) vTaskDelay(pdMS_TO_TICKS(200));
   configTime(0, 0, "pool.ntp.org", "time.cloudflare.com", "time.google.com");
+  Serial.println("Wi-Fi connected. Waiting for NTP before TLS.");
   while (epochMilliseconds() < earliestValidEpochMs) vTaskDelay(pdMS_TO_TICKS(200));
-  Serial.println("Connecting to AquaAlert for browser pairing...");
+  Serial.printf("NTP ready (UTC epoch seconds %lu), SDK %s. Connecting for browser pairing.\n",
+                static_cast<unsigned long>(epochMilliseconds() / 1000), ESP.getSdkVersion());
 
   uint8_t random[32];
   esp_fill_random(random, sizeof(random));
@@ -77,6 +110,7 @@ void runBrowserPairing() {
       const int status = post(requestId.length() ? "/api/wokwi/claim" : "/api/wokwi/start", body, "", reply);
       if (status == 201) {
         requestId = reply["requestId"] | "";
+        retry.reset();
         Serial.printf("Pairing code: %s (valid for 3 minutes)\n", reply["code"] | "");
       } else if (status == 200) {
         deviceId = reply["deviceId"] | "";
@@ -89,9 +123,12 @@ void runBrowserPairing() {
         Serial.println("Revalidation rejected (HTTP 401). Pairing expired, was replaced or was disconnected. Start a new run.");
         break;
       } else if (status != 202) {
-        Serial.printf("Pairing request unavailable (%d); retrying.\n", status);
+        retry.failed(millis());
+        Serial.printf("Pairing unavailable (%d); retry in %lu ms.\n", status,
+                      static_cast<unsigned long>(retry.waitMs));
+        continue;
       }
-      const uint32_t wait = (status == 201 || status == 202) ? 6500 : status == 200 ? 250 : 9000;
+      const uint32_t wait = status == 200 ? 250 : 6500;
       vTaskDelay(pdMS_TO_TICKS(wait));
       continue;
     }

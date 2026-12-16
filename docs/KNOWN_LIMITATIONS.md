@@ -2,7 +2,7 @@
 
 | Area | Demonstration implications |
 | --- | --- |
-| Wokwi Community gateway | Compilation queues, browser throttling and shared network interruptions can delay the demo. The direct path uses verified TLS to Render. An issuing-chain change can require updating the firmware trust anchor. |
+| Wokwi Community gateway | Standalone Chrome paired AQ-808 over certificate-verified HTTPS. The in-app browser showed Public Gateway WebSocket failures before TLS. The earlier ESP32 TLS EOF has no confirmed source. Compilation queues, browser throttling and shared network interruptions can still delay the demo. An issuing-chain change can require updating the firmware trust anchor. |
 | Free Render | Idle sleep can delay the first request. Warm it once near the start of the demo. A historical measured cold request took 18.7 s, followed by 219 ms warm. The browser client’s API timeout is 12 s. |
 | Model data | The bundled 450-row dataset has unverified provenance, license and label derivation. Only two held-out Good examples were available, and the selected forest missed both. |
 | Water safety | The readings and model describe monitored conditions. Laboratory testing and appropriate local guidance are needed for drinking-water decisions. |

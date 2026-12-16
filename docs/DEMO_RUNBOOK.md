@@ -7,7 +7,7 @@
 ## Before the audience arrives
 
 - Open [API health](https://aquaalert-api.aman06052004.workers.dev/healthz) and wait for OK once. [Direct Render health](https://aquaalert-api.onrender.com/healthz) offers an origin check.
-- Open [AquaAlert](https://aquaalert.pages.dev/), sign in through [Staff Login](https://aquaalert.pages.dev/login), and keep a separate Worker browser profile signed in. Use your authorized credentials. Keep the [Wokwi browser project](https://wokwi.com/projects/483285947992098817) open and check its build queue before the session.
+- Use standalone Google Chrome for the [saved Wokwi project](https://wokwi.com/projects/483285947992098817), which paired successfully with AQ-808. Open [AquaAlert](https://aquaalert.pages.dev/) and sign in through [Staff Login](https://aquaalert.pages.dev/login). Keep a separate Worker browser profile signed in with an authorized account.
 - Use [AQ-808](https://aquaalert.pages.dev/public/tank/AQ-808) and the matching device `phase8-wokwi-1216` for the isolated Phase 8 attempt. For the previously verified example use [AQ-707](https://aquaalert.pages.dev/public/tank/AQ-707) and device `wokwi-phase7`. Choose one tank and keep the same tank throughout the demo. Check that the selected tank has an eligible Wokwi device and a worker available for assignment.
 - Confirm an HTTPS pair, HTTP 201 telemetry and fresh citizen data once before presenting. Prepare the fallback if pairing retries or compilation stalls. Keep unrelated tabs and heavy applications closed if browser emulation slows.
 
@@ -28,6 +28,10 @@
 2. Open the [previous resolved pH workflow](https://aquaalert.pages.dev/admin/alerts/6b1e77dd01112b91256d6009) as Admin. Show its history and stored recovery evidence on AQ-707. Explain that the measurements are historical and check the public timestamp before describing freshness.
 3. If the application is unavailable too, use prepared screenshots or the presentation and explain the sequence. A separate [CLI relay fallback](WOKWI_SETUP.md#run-the-verified-wokwi-demo) is available for a staffed technical recovery, outside the browser-only presentation path.
 
-## Phone check
+## Manual acceptance checklist
 
-Scan the [AQ-707 QR code](assets/aq-707-qr.svg) with the phone camera. Confirm it opens `https://aquaalert.pages.dev/public/tank/AQ-707` and shows AQ-707. Switch language, expand the readings and compare the visible measurement timestamp with the Admin view. The [public directory](https://aquaalert.pages.dev/public) provides the same tank record without a QR scan.
+- [ ] Pair AQ-808 in standalone Chrome. Record the first and last accepted timestamps and frame IDs from the same boot, at least 15 minutes apart. Check that timestamps continue to advance while switching between Wokwi and AquaAlert.
+- [ ] Open [AQ-808 incident #0833e90](https://aquaalert.pages.dev/admin/alerts/6b22a73a2f45c2c340833e90). If it is still **In progress**, use the assigned Worker account to submit it. When it is **Awaiting verification**, return the pH knob near 7.41, wait for fresh normal readings and resolve as Admin after **Criteria met** appears. Confirm the resolved maintenance status and Wokwi label on the [AQ-808 citizen portal](https://aquaalert.pages.dev/public/tank/AQ-808).
+- [ ] Stop Wokwi and confirm the latest measurement stops advancing. Allow the idle session to expire. Restart Wokwi, approve a new code for the same device and confirm fresh HTTP 201 readings under a new boot.
+- [ ] Scan the [AQ-707 QR code](assets/aq-707-qr.svg) with the presentation phone. Confirm it opens the public AQ-707 record. Check the language toggle, expanded readings and timestamp.
+- [ ] If Render has naturally been idle, time the first health request and a warm follow-up before starting Wokwi.
