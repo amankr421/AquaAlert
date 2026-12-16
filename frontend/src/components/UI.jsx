@@ -38,7 +38,7 @@ export const labelOrigin = (source) => ({ software: "Software simulation", simul
 const statusLabels = {
   normal: ["Normal readings", "good"], attention: ["Attention required", "warn"], critical: ["Critical", "bad"],
   stale: ["Data outdated", "warn"], unavailable: ["Unavailable", ""], online: ["Online", "good"],
-  offline: ["Offline", ""], awaiting: ["Awaiting first reading", ""], maintenance: ["Maintenance", "info"],
+  offline: ["Offline", "bad"], awaiting: ["Waiting for data", ""], maintenance: ["Maintenance", "info"],
   active: ["Active", "good"], archived: ["Archived", ""], disabled: ["Disabled", ""],
   Open: ["Open", "warn"], Acknowledged: ["Acknowledged", "info"], Assigned: ["Assigned", "info"],
   Good: ["Normal readings", "good"], Moderate: ["Moderate", "warn"], Poor: ["Poor", "bad"],

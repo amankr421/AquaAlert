@@ -30,8 +30,12 @@
 
 ## Manual acceptance checklist
 
+- [ ] In the [Admin dashboard](https://aquaalert.pages.dev/admin), select AQ-808 in **Latest sensor readings**. The Wokwi demo is configured to report every 5 seconds. On an accepted reading the device shows **Online** and updates **Last received**. Foreground dashboard polling runs every 5 seconds. Confirm that moving the pH knob changes the sensor card, classification and Recent alerts without refreshing.
+- [ ] After the final accepted reading, allow 20 seconds for the device timeout plus up to one dashboard poll and network latency. Check for **Offline** and **Stored reading**, then refresh the page and confirm the state persists. Check that other device rows keep their own status. A registered device with no accepted reading shows **Waiting for data**.
 - [ ] Pair AQ-808 in standalone Chrome. Record the first and last accepted timestamps and frame IDs from the same boot, at least 15 minutes apart. Check that timestamps continue to advance while switching between Wokwi and AquaAlert.
 - [ ] Open [AQ-808 incident #0833e90](https://aquaalert.pages.dev/admin/alerts/6b22a73a2f45c2c340833e90). If it is still **In progress**, use the assigned Worker account to submit it. When it is **Awaiting verification**, return the pH knob near 7.41, wait for fresh normal readings and resolve as Admin after **Criteria met** appears. Confirm the resolved maintenance status and Wokwi label on the [AQ-808 citizen portal](https://aquaalert.pages.dev/public/tank/AQ-808).
 - [ ] Stop Wokwi and confirm the latest measurement stops advancing. Allow the idle session to expire. Restart Wokwi, approve a new code for the same device and confirm fresh HTTP 201 readings under a new boot.
 - [ ] Scan the [AQ-707 QR code](assets/aq-707-qr.svg) with the presentation phone. Confirm it opens the public AQ-707 record. Check the language toggle, expanded readings and timestamp.
 - [ ] If Render has naturally been idle, time the first health request and a warm follow-up before starting Wokwi.
+
+The demo timeout is separate from pairing expiry. For regular devices the timeout remains the configured reporting interval plus the greater of five seconds or a quarter of that interval. A configuration request or re-sent reading does not extend telemetry freshness.

@@ -165,6 +165,7 @@ router.patch("/devices/:id", requireAuth, admin, write(async (req, res) => {
   normalizeIntervals(input, device);
   if (String(tankId) !== String(device.tankId) || (input.allowedOrigin && input.allowedOrigin !== device.allowedOrigin)) {
     input.lastCommunicationAt = null;
+    input.lastTelemetryAt = null;
     input.lastMeasurementAt = null;
     input.lastAuthenticatedCommunicationAt = null;
     input.assignmentChangedAt = new Date();

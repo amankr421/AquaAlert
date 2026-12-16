@@ -18,6 +18,7 @@ const deviceSchema = new Schema({
   reportingIntervalSec: { type: Number, required: true },
   lastCommunicationAt: { type: Date, default: null },
   lastAuthenticatedCommunicationAt: { type: Date, default: null },
+  lastTelemetryAt: Date,
   lastMeasurementAt: { type: Date, default: null },
   assignmentChangedAt: Date,
   maintenance: { type: Boolean, default: false },

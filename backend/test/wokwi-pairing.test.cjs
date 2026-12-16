@@ -42,6 +42,13 @@ test("browser pairing is single-use and device-scoped, expires and can be discon
       allowedOrigin: "wokwi", mode: "demo", samplingIntervalSec: 5, reportingIntervalSec: 5, credentialVerifier: secret });
     const physical = await Device.create({ deviceId: "physical", name: "Physical", allowedOrigin: "physical",
       samplingIntervalSec: 60, reportingIntervalSec: 60, credentialVerifier: secret });
+    async function get(path) {
+      const response = await fetch(base + path, { headers: { "X-AquaAlert-Relay": secret, Authorization: "Bearer " + admin } });
+      assert.equal(response.status, 200, path);
+      return response.json();
+    }
+    const current = async () => (await get("/api/overview")).tanks.find(({ code }) => code === tank.code);
+    assert.equal((await current()).device.connectionStatus, "awaiting");
     const approve = `/api/wokwi/devices/${device.id}/approve`;
     const disconnect = `/api/wokwi/devices/${device.id}/disconnect`;
     const proof = randomBytes(32).toString("hex");
@@ -55,6 +62,7 @@ test("browser pairing is single-use and device-scoped, expires and can be discon
     await post(approve, { code: pending.code }, 200, admin, true);
     await post(approve, { code: pending.code }, 404, admin, true);
     const session = await post("/api/wokwi/claim", claim, 200);
+    assert.equal((await current()).device.connectionStatus, "awaiting");
     const beforeUpload = new Date(Date.now() - 30_000);
     await Device.updateOne({ _id: device._id }, { $set: { "wokwiSession.lastSeenAt": beforeUpload } });
     const packet = { deviceId: device.deviceId, readingId: "browser-0001", measuredAt: new Date().toISOString(),
@@ -66,7 +74,13 @@ test("browser pairing is single-use and device-scoped, expires and can be discon
     const activity = (await Device.findById(device._id).select("+wokwiSession")).wokwiSession.lastSeenAt;
     assert(+activity > +beforeUpload);
     assert(await Alert.exists({ tankId: tank._id, status: "open" }));
+    const live = await current();
+    assert.equal(live.device.connectionStatus, "online");
+    assert.equal(live.device.offlineTimeoutMs, 20_000);
+    assert.equal(live.reading.ph, 4.2);
+    assert.equal((await get(`/api/devices/${physical.id}`)).connectionStatus, "awaiting");
     await post("/api/wokwi/readings", packet, 200, session.credential);
+    assert.equal((await current()).device.lastTelemetryAt, live.device.lastTelemetryAt);
     const skewed = { ...packet, readingId: "browser-skewed", measuredAt: new Date(Date.now() - 62_000).toISOString(),
       sampleAgeMs: 50, values: { ph: 14, turbidity: 20, temp: 50, tds: 2000, conductivity: 3000, do: 16 } };
     await post("/api/wokwi/readings", { ...skewed, sampleAgeMs: 10_001 }, 422, session.credential);
@@ -77,7 +91,10 @@ test("browser pairing is single-use and device-scoped, expires and can be discon
     assert.equal(await Alert.countDocuments({ tankId: tank._id, villageId: village._id, deviceRef: device._id,
       level: "Poor", active: true, condition: { $in: ["ph:high", "turbidity:high", "tds:high"] } }), 3);
     await post("/api/wokwi/readings", { ...skewed, sampleAgeMs: 100 }, 200, session.credential);
+    assert.equal((await current()).reading.ph, 14);
     assert.equal(await Alert.countDocuments({ tankId: tank._id, condition: "ph:high", active: true }), 1);
+    await Device.updateOne({ _id: device._id }, { lastTelemetryAt: new Date(Date.now() - 21_000) });
+    assert.equal((await current()).device.connectionStatus, "offline");
     await Device.updateOne({ _id: device._id }, { $set: { "wokwiSession.lastSeenAt": new Date(Date.now() - 91_000) } });
     await post("/api/wokwi/readings", packet, 401, session.credential);
     await post("/api/wokwi/claim", { ...claim, proof: randomBytes(32).toString("hex") }, 401);
@@ -95,6 +112,12 @@ test("browser pairing is single-use and device-scoped, expires and can be discon
     const next = await post("/api/wokwi/start", { proof }, 201);
     await post(approve, { code: next.code }, 200, admin, true);
     const connected = await post("/api/wokwi/claim", { requestId: next.requestId, proof }, 200);
+    await post("/api/wokwi/readings", { ...packet, readingId: "browser-restart", sampleAgeMs: 0,
+      measuredAt: new Date().toISOString(), values: { ...packet.values, ph: 7.4 } }, 201, connected.credential);
+    const recovered = await current();
+    assert.equal(recovered.device.connectionStatus, "online");
+    assert.equal(recovered.reading.ph, 7.4);
+    assert.equal((await get(`/api/devices/${physical.id}`)).connectionStatus, "awaiting");
     await post(disconnect, {}, 204, admin, true);
     await post("/api/wokwi/readings", packet, 401, connected.credential);
     await post("/api/wokwi/claim", { requestId: next.requestId, proof }, 401);

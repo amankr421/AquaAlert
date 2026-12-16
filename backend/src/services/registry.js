@@ -139,14 +139,19 @@ function freshnessWindowMs(device) {
 
 function publicDevice(device, now = Date.now()) {
   const { credentialVerifier: _secret, wokwiSession: _session, ...record } = device.toObject();
-  const deadline = freshnessWindowMs(record);
-  let monitoringStatus = "online";
-  if (record.status === "disabled") monitoringStatus = "disabled";
-  else if (record.maintenance) monitoringStatus = "maintenance";
-  else if (!record.lastCommunicationAt && !record.lastMeasurementAt) monitoringStatus = "awaiting";
-  else if (!record.lastCommunicationAt || now - +record.lastCommunicationAt > deadline) monitoringStatus = "offline";
-  else if (!record.lastMeasurementAt || now - +record.lastMeasurementAt > deadline) monitoringStatus = "stale";
-  return { ...record, monitoringStatus };
+  const offlineTimeoutMs = freshnessWindowMs(record);
+  // Devices written before telemetry receipt was tracked use their stored measurement time.
+  const legacyTelemetryAt = record.lastMeasurementAt && record.lastCommunicationAt
+    ? new Date(Math.min(+record.lastMeasurementAt, +record.lastCommunicationAt)) : record.lastMeasurementAt;
+  const lastTelemetryAt = record.lastTelemetryAt ?? legacyTelemetryAt ?? null;
+  let connectionStatus = "online";
+  if (record.status === "disabled") connectionStatus = "disabled";
+  else if (record.maintenance) connectionStatus = "maintenance";
+  else if (!lastTelemetryAt) connectionStatus = "awaiting";
+  else if (now - +lastTelemetryAt > offlineTimeoutMs) connectionStatus = "offline";
+  const monitoringStatus = connectionStatus === "online" &&
+    (!record.lastMeasurementAt || now - +record.lastMeasurementAt > offlineTimeoutMs) ? "stale" : connectionStatus;
+  return { ...record, lastTelemetryAt, offlineTimeoutMs, connectionStatus, monitoringStatus };
 }
 
 function normalizeIntervals(input, existing) {

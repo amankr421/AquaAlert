@@ -58,7 +58,7 @@ async function processPayload(data, transport = "mqtt") {
   });
   if (device) {
     await Device.updateOne({ _id: device._id, tankId: tank._id, status: "active" },
-      { $max: { lastCommunicationAt: reading.createdAt, lastMeasurementAt: reading.createdAt } });
+      { $max: { lastCommunicationAt: reading.createdAt, lastTelemetryAt: reading.createdAt, lastMeasurementAt: reading.createdAt } });
   }
   console.log(`💾 ${origin} | device=${reading.device_id} | pH=${reading.ph} NTU=${reading.turbidity} -> ${reading.prediction} (${reading.confidence ?? "rules"})`);
 

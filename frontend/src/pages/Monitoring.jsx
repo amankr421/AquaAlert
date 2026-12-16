@@ -12,6 +12,9 @@ export const qualityChoices = [
 ].map(([value, label]) => ({ value, label }));
 export const villageName = (villages, id) => villages.find((village) => village._id === id)?.name || "—";
 export const tankLink = (base, tank) => base + "/tanks/" + tank._id;
+export const telemetryTime = (value) => value ? new Date(value).toLocaleString(undefined, {
+  dateStyle: "medium", timeStyle: "medium",
+}) : "—";
 export const maintenanceLabels = {
   abnormality_detected: "Monitoring abnormality detected", investigation_pending: "Investigation pending",
   maintenance_in_progress: "Maintenance in progress", verification_pending: "Verification pending",
@@ -44,7 +47,8 @@ export function TankTable({ tanks, villages, base, compact = false }) {
   return <DataTable label="Water tank status" headers={["Tank code", "Tank name", "Village", "Water quality", "Device", "Last measured", "Action"]} minWidth={compact ? 690 : 780}>
     {tanks.map((tank) => <tr key={tank._id}>
       <td className="nowrap"><strong>{tank.code}</strong></td><td>{tank.name}{tank.demo && <small className="block mt-1">Demonstration</small>}{tank.reading && <small className="block">{labelOrigin(tank.reading.origin)}</small>}</td>
-      <td>{villageName(villages, tank.villageId)}</td><td><Badge status={tank.status} /></td><td><Badge status={tank.monitoringStatus} /></td>
+      <td>{villageName(villages, tank.villageId)}</td><td><Badge status={tank.status} /></td><td><Badge status={tank.device?.connectionStatus ?? tank.monitoringStatus} />
+        {tank.device?.lastTelemetryAt && <small className="block mt-1 nowrap">Last received {telemetryTime(tank.device.lastTelemetryAt)}</small>}</td>
       <td className="nowrap">{formatDate(tank.reading?.measuredAt ?? tank.reading?.createdAt)}</td><td><Link className="inline-flex items-center gap-1 whitespace-nowrap" aria-label={"View " + tank.code} to={tankLink(base, tank)}>View <ArrowRight size={13} /></Link></td>
     </tr>)}
   </DataTable>;
@@ -53,6 +57,8 @@ export function TankTable({ tanks, villages, base, compact = false }) {
 export default function Dashboard() {
   const { overview, base, admin, connection } = useWorkspace();
   const filter = useTankFilter(overview.data);
+  const [selection, setSelection] = useState("");
+  const tank = filter.visible.find((item) => item._id === selection) || filter.visible[0];
   const data = overview.data;
   const warning = data?.tanks.filter((tank) => tank.status === "attention").length;
   const critical = data?.tanks.filter((tank) => tank.status === "critical").length;
@@ -89,8 +95,25 @@ export default function Dashboard() {
             })}</ul> : <div className="state">No alerts have been recorded.</div>}
           </Panel>
         </div>
+        {admin && tank && <Panel title="Latest sensor readings" action={<Badge status={tank.device?.connectionStatus ?? tank.monitoringStatus} />}>
+          <div className="pad stack">
+            <Select label="Water tank" value={tank._id} onChange={(event) => setSelection(event.target.value)}
+              options={filter.visible.map((item) => ({ value: item._id, label: item.code + " · " + item.name }))} />
+            <ReadingRecency tank={tank} />
+            <Measurements reading={tank.reading} limits={data.limits} />
+          </div>
+        </Panel>}
       </>}
     </QueryState>
+  </div>;
+}
+
+function ReadingRecency({ tank }) {
+  const live = (tank.device?.connectionStatus ?? tank.monitoringStatus) === "online" && tank.freshness === "fresh";
+  return <div className="row flex-wrap">
+    <Badge tone={live ? "good" : "info"} label={tank.reading ? live ? "Live reading" : "Stored reading" : "No reading yet"} />
+    <Badge status={tank.status} />
+    <span className="hint">Last received {telemetryTime(tank.device?.lastTelemetryAt)}{tank.reading && " · " + labelOrigin(tank.reading.origin)}</span>
   </div>;
 }
 
@@ -148,8 +171,8 @@ export function LiveMonitoring() {
         <Select label="Water tank" value={tank?._id || ""} onChange={(event) => setSelection(event.target.value)} options={options(tanks)} placeholder="Select a tank" />
         {tank && <Link className="btn" to={tankLink(base, tank)}>Open tank detail <ArrowRight size={16} /></Link>}
       </div></Panel>
-      {tank ? <><Panel className="pad"><div className="between"><h2>{tank.name} · {tank.code}</h2><div className="row"><Badge status={tank.status} /><Badge status={tank.monitoringStatus} /></div></div>
-        <p className="hint mt-2">Last measurement {formatDate(tank.reading?.measuredAt ?? tank.reading?.createdAt)} · {tank.reading ? labelOrigin(tank.reading.origin) : "Awaiting data"}</p>
+      {tank ? <><Panel className="pad stack"><div className="between"><h2>{tank.name} · {tank.code}</h2><Badge status={tank.device?.connectionStatus ?? tank.monitoringStatus} /></div>
+        <ReadingRecency tank={tank} />
       </Panel><Measurements reading={tank.reading} limits={data.limits} /><Assessment tank={tank} limits={data.limits} /></>
         : <Panel><div className="state">No registered tanks in this view.</div></Panel>}
     </>}</QueryState>
@@ -186,7 +209,7 @@ function TankRecord({ id }) {
         <DataTable label="Tank measurements" headers={["Measured", ...PARAMS.map((parameter) => parameter.label), "Status", "Origin"]} minWidth={730}>{history.data?.items.map((reading) => <tr key={reading._id}><td className="nowrap">{formatDate(reading.measuredAt ?? reading.createdAt)}</td>{PARAMS.map((parameter) => <td key={parameter.key}>{reading[parameter.key]} {parameter.unit}</td>)}<td><Badge status={reading.prediction} /></td><td>{labelOrigin(reading.origin)}</td></tr>)}</DataTable>
       </QueryState></Panel>}
       {tab === "Device" && <Panel title="Associated monitoring device" action={admin && <Link className="textlink text-sm" to={base + "/devices?tank=" + id}>Manage device</Link>}><div className="pad">
-        {tank?.device ? <DetailList entries={[["Device ID", tank.device.deviceId], ["Name", tank.device.name], ["Firmware", tank.device.firmwareVersion], ["Mode", tank.device.mode], ["Reporting interval", tank.device.reportingIntervalSec + " s"], ["Last communication", formatDate(tank.device.lastCommunicationAt)], ["Last authenticated contact", formatDate(tank.device.lastAuthenticatedCommunicationAt)]]} /> : <p className="hint">No active device assigned.</p>}
+        {tank?.device ? <DetailList entries={[["Device ID", tank.device.deviceId], ["Name", tank.device.name], ["Firmware", tank.device.firmwareVersion], ["Mode", tank.device.mode], ["Reporting interval", tank.device.reportingIntervalSec + " s"], ["Last telemetry received", telemetryTime(tank.device.lastTelemetryAt)], ["Last authenticated contact", formatDate(tank.device.lastAuthenticatedCommunicationAt)]]} /> : <p className="hint">No active device assigned.</p>}
       </div></Panel>}
       {tab === "Incidents" && <Panel title="Tank incidents"><QueryState result={incidents} empty={incidents.data?.length === 0 && "No incidents recorded."}><ul className="alert-list">{incidents.data?.map((alert) => <li key={alert._id}><div className="between"><Link className="textlink" to={base + "/alerts/" + alert._id}>{alert.message}</Link><Badge status={alert.level} /></div><small>{formatDate(alert.createdAt)}</small></li>)}</ul></QueryState></Panel>}
     </>}</QueryState>

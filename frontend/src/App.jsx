@@ -61,7 +61,9 @@ function WorkspaceShell({ user, token, updateProfile }) {
   const [revision, setRevision] = useState(0);
   const mobileButton = useRef(null);
   const drawerClose = useRef(null);
-  const overview = useQuery(worker ? null : "/overview", { refreshMs: 30000 });
+  const monitoringPage = location.pathname === base || location.pathname === base + "/live" ||
+    location.pathname === base + "/map" || location.pathname.startsWith(base + "/tanks/");
+  const overview = useQuery(worker ? null : "/overview", { refreshMs: pollOnly && monitoringPage ? 5000 : 30000 });
   const notifications = useQuery("/notifications", { refreshMs: 30000 });
   const reloadOverview = overview.reload;
   const reloadNotifications = notifications.reload;

@@ -4,7 +4,7 @@ import { Plus } from "lucide-react";
 import { useWorkspace } from "../App";
 import { Badge, DataTable, DetailList, Field, Modal, Notice, PageTitle, Pager, Panel, QueryState, SearchBox, Select, choices, formatDate, options } from "../components/UI";
 import { errorMessage, query, staffApi, useQuery } from "../lib/client";
-import { TankTable, qualityChoices, villageName } from "./Monitoring";
+import { TankTable, qualityChoices, telemetryTime, villageName } from "./Monitoring";
 
 const labels = { villages: "Village", tanks: "Tank", devices: "Device" };
 const fields = {
@@ -184,7 +184,7 @@ function RegistryView({ entity, initialTank }) {
   const data = overview.data;
   const filters = { q: deferred, status, page, limit: 12, villageId: village, tankId: tank, mode, district: region.trim() };
   const result = useQuery(quality ? null : "/" + entity + "?" + query(filters),
-    { refreshMs: entity === "devices" ? 15000 : 0 });
+    { refreshMs: entity === "devices" ? 5000 : 0 });
   const list = quality ? (data?.tanks || []).filter((item) => item.status === quality && status !== "archived"
     && (!village || item.villageId === village) && [item.name, item.code].some((value) => value.toLowerCase().includes(deferred.toLowerCase()))) : null;
   const rows = list?.slice((page - 1) * 12, page * 12) || result.data?.items || [];
@@ -225,9 +225,9 @@ function RegistryView({ entity, initialTank }) {
             <td>{villageName(data?.villages || [], row.villageId)}</td><td><Badge status={row.status === "archived" ? "archived" : current?.status} /></td><td>{current?.device?.deviceId || "—"}</td><td className="nowrap">{formatDate(current?.reading?.createdAt)}</td>
             <td><div className="actions">{row.status !== "archived" && <><button className="btn" onClick={() => show("edit", row)}>Edit</button><Link className="btn" to={base + "/qr?tank=" + row._id}>QR</Link><button className="btn danger" onClick={() => show("archive", row)}>Archive</button></>}</div></td></tr>; })}
         </DataTable>}
-        {entity === "devices" && <DataTable label="Device registry" headers={["Device", "Tank", "Firmware", "Mode / intervals", "Last communication", "Status", "Actions"]} minWidth={895}>
+        {entity === "devices" && <DataTable label="Device registry" headers={["Device", "Tank", "Firmware", "Mode / intervals", "Last telemetry received", "Status", "Actions"]} minWidth={895}>
           {rows.map((row) => { const item = activeRows.get(row.tankId); return <tr key={row._id}><td><strong>{row.name}</strong><small className="block">{row.deviceId}{row.demo ? " · Demo" : ""}</small></td>
-            <td>{item ? <Link to={base + "/tanks/" + item._id}>{item.code}</Link> : "—"}</td><td>{row.firmwareVersion || "—"}</td><td>{row.mode}<small className="block">{row.samplingIntervalSec}s sample · {row.reportingIntervalSec}s report</small></td><td className="nowrap">{formatDate(row.lastCommunicationAt)}</td><td><Badge status={row.monitoringStatus} /></td>
+            <td>{item ? <Link to={base + "/tanks/" + item._id}>{item.code}</Link> : "—"}</td><td>{row.firmwareVersion || "—"}</td><td>{row.mode}<small className="block">{row.samplingIntervalSec}s sample · {row.reportingIntervalSec}s report</small></td><td className="nowrap">{telemetryTime(row.lastTelemetryAt)}</td><td><Badge status={row.connectionStatus ?? row.monitoringStatus} /></td>
             <td><div className="actions">{row.status === "active" && <><button className="btn" onClick={() => show("edit", row)}>Edit / assign</button><button className="btn" onClick={() => show("rotate-credential", row)}>Rotate credential</button><button className="btn danger" onClick={() => show("disable", row)}>Disable</button>{admin && row.demo && row.allowedOrigin === "wokwi" && row.tankId && <button className="btn" onClick={() => show("wokwi", row)}>Pair Wokwi</button>}</>}</div></td></tr>; })}
         </DataTable>}
       </QueryState>

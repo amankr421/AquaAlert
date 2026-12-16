@@ -205,7 +205,7 @@ test("public lookup, private-field projection, stale/unavailable state and tank-
   assert(!/credential|operatorId|assignedWorker|villageId|tankId|confidence/.test(JSON.stringify(fresh)));
   await Device.updateOne({ deviceId: "demo-device-a" }, { lastMeasurementAt: new Date(0) });
   assert.equal((await check(200, "GET", "/api/public/tanks/AQ-001")).status, "stale");
-  await Device.updateOne({ deviceId: "demo-device-a" }, { lastCommunicationAt: new Date(0) });
+  await Device.updateOne({ deviceId: "demo-device-a" }, { lastTelemetryAt: new Date(0) });
   assert.equal((await check(200, "GET", "/api/public/tanks/AQ-001")).monitoringStatus, "offline");
   const feedback = await check(201, "POST", "/api/public/tanks/AQ-001/feedback", undefined, {
     name: "Demo reporter", issueType: "Leakage", description: "Demonstration complaint",
@@ -351,10 +351,10 @@ test("authenticated telemetry validates packets, isolates origin and deduplicate
     const shortened = await check(200, "GET", config, credential);
     assert.deepEqual([shortened.samplingIntervalSec, shortened.reportingIntervalSec], [2, 6]);
   }
-  await Device.updateOne({ _id: device.id }, { lastMeasurementAt: new Date(0), lastCommunicationAt: new Date(0) });
+  await Device.updateOne({ _id: device.id }, { lastMeasurementAt: new Date(0), lastTelemetryAt: new Date(0) });
   assert.equal((await check(200, "GET", "/api/public/tanks/AQ-002")).monitoringStatus, "offline");
   await check(200, "GET", config, credential);
-  assert.equal((await check(200, "GET", "/api/public/tanks/AQ-002")).monitoringStatus, "stale");
+  assert.equal((await check(200, "GET", "/api/public/tanks/AQ-002")).monitoringStatus, "offline");
   const rotated = await check(200, "POST", route + "/rotate-credential", admin);
   await check(401, "POST", upload, credential, packet);
   await check(200, "GET", config, rotated.credential);
@@ -445,7 +445,7 @@ test("Phase 6 sensor incidents deduplicate and complete scoped maintenance with 
     assert.equal((await check(200, "GET", publicRoute)).maintenanceStatus, "verification_pending");
     const notices = (await check(200, "GET", "/api/notifications", admin)).items.filter((e) => e.incidentId === incident._id);
     assert(notices.some((e) => e.action === "submitted") && notices.some((e) => e.action === "recovery_detected"));
-    await Device.updateOne({ _id: a.device._id }, { lastCommunicationAt: new Date(0), lastMeasurementAt: new Date(0) });
+    await Device.updateOne({ _id: a.device._id }, { lastTelemetryAt: new Date(0), lastMeasurementAt: new Date(0) });
     const offline = await check(200, "GET", publicRoute);
     assert.equal(offline.monitoringStatus, "offline");
     assert.equal(offline.status, "stale");

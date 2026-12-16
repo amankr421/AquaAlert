@@ -98,14 +98,17 @@ function configuration(device) {
 async function markContact(device, receivedAt, reading, session) {
   const filter = { _id: device._id, status: "active", tankId: device.tankId, credentialVerifier: device.credentialVerifier };
   const contact = { lastCommunicationAt: receivedAt, lastAuthenticatedCommunicationAt: receivedAt };
+  const assignedReading = reading && String(reading.tankId) === String(device.tankId) &&
+    (!device.assignmentChangedAt || reading.measuredAt >= device.assignmentChangedAt);
+  // A replay can keep the authenticated session active without advancing telemetry.
+  if (assignedReading && reading.receivedAt) contact.lastTelemetryAt = reading.receivedAt;
   if (session) {
     filter["wokwiSession.requestId"] = session.requestId;
     filter["wokwiSession.leaseId"] = session.leaseId;
     contact["wokwiSession.lastSeenAt"] = receivedAt;
   }
   await Device.updateOne(filter, { $max: contact });
-  if (reading && String(reading.tankId) === String(device.tankId) &&
-      (!device.assignmentChangedAt || reading.measuredAt >= device.assignmentChangedAt)) {
+  if (assignedReading) {
     await Device.updateOne({
       ...filter,
       $or: [{ lastMeasurementAt: null }, { lastMeasurementAt: { $lte: reading.measuredAt } }],
