@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import {
-  AlertTriangle, ArrowLeft, ChevronDown, CircleCheck, Clock3, Droplets,
+  AlertTriangle, ArrowLeft, CircleCheck, Clock3, Droplets,
   FlaskConical, Info, MapPin, MessageCircle, Wrench,
 } from "lucide-react";
 import { Brand } from "../components/UI";
@@ -79,9 +79,13 @@ function MeasurementTime({ value, language, current }) {
 function ReadingDetails({ tank, language, current }) {
   const { t, lang } = language;
   const number = new Intl.NumberFormat(citizenLocale(lang), { maximumFractionDigits: 4 });
-  return <details className="ac-readings ac-surface">
-    <summary><Droplets size={21} aria-hidden="true" /><span>{t.measurements}</span><ChevronDown size={19} aria-hidden="true" /></summary>
-    {!current && <p className="ac-old-readings">{t.lastMeasurements}</p>}
+  const recordedCondition = t.recordedConditions[tank.latestReading.prediction];
+  return <section className="ac-readings ac-surface" aria-labelledby="ac-reading-title">
+    <h2 id="ac-reading-title"><Droplets size={21} aria-hidden="true" />{current ? t.measurements : t.lastMeasurementsTitle}</h2>
+    {!current && <div className="ac-old-readings">
+      {recordedCondition && <p><strong>{t.lastCondition(recordedCondition)}</strong></p>}
+      <p>{t.lastMeasurements}</p>
+    </div>}
     <dl>{PARAMS.map(({ key, unit }, index) => {
       const [name, description] = t.parameters[index];
       const value = tank.latestReading[key];
@@ -93,7 +97,7 @@ function ReadingDetails({ tank, language, current }) {
         </dd>
       </div>;
     })}</dl>
-  </details>;
+  </section>;
 }
 
 function WaterPublicView({ tank, language }) {
@@ -137,6 +141,7 @@ function WaterPublicView({ tank, language }) {
       </div>
     </section>
 
+    {tank.latestReading && <ReadingDetails tank={tank} language={language} current={current} />}
     <div className="ac-report-row"><Link className="ac-button ac-primary" to={"/public/feedback?tank=" + encodeURIComponent(tank.code)}>
       <MessageCircle size={21} aria-hidden="true" />{t.report}
     </Link></div>
@@ -154,7 +159,6 @@ function WaterPublicView({ tank, language }) {
       <div><h2>{lang === "hi" && advisoryLang === "en" ? t.advisoryEnglish : t.advisory}</h2><p lang={advisoryLang}>{advisory}</p></div>
     </section>}
     <p className="ac-safety"><FlaskConical size={21} aria-hidden="true" />{t.disclaimer}</p>
-    {tank.latestReading && <ReadingDetails tank={tank} language={language} current={current} />}
     <Link className="ac-back" to="/public"><ArrowLeft size={17} aria-hidden="true" />{t.back}</Link>
   </>;
 }

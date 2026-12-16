@@ -145,20 +145,17 @@
 .ac-update div > p:last-child, .ac-advisory div > p { color: var(--ac-muted); font-size: .92rem; overflow-wrap: anywhere; }
 .ac-safety { display: flex; align-items: flex-start; padding: 1px 3px; gap: 9px; color: #34576a; font-size: .88rem; }
 .ac-safety svg { color: #3b6a80; margin-top: 2px; }
-.ac-readings summary {
+.aqua-citizen .ac-readings h2 {
   display: flex;
   align-items: center;
   gap: 9px;
   min-height: 52px;
   padding: 11px 14px;
-  cursor: pointer;
-  list-style: none;
+  font-size: 1.05rem;
   font-weight: 800;
   color: #1c5678;
 }
-.ac-readings summary::-webkit-details-marker { display: none; }
-.ac-readings summary svg:last-child { margin-left: auto; }
-.ac-readings[open] summary svg:last-child { transform: rotate(180deg); }
+.ac-readings h2 svg { flex: none; }
 .ac-readings dl { margin: 0 14px 10px; }
 .ac-readings dl > div { padding: 9px 0; border-top: 1px solid var(--ac-line); display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 8px; }
 .ac-readings dt { min-width: 0; }
