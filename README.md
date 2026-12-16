@@ -1,10 +1,30 @@
 # AquaAlert 2.0
 
+**Official capstone title:** AI-Based Smart Resource Monitoring & Conservation Platform
+
 MCA capstone for monitoring six water-quality sensor values, tracking incidents and sharing public tank status by QR. Simulation and physical sensor readings have distinct labels. Operational readings do not certify drinking-water safety.
 
 - [Hosted application](https://aquaalert.pages.dev)
 - [API health](https://aquaalert-api.aman06052004.workers.dev/healthz)
 - [AQ-707 Wokwi demonstration tank](https://aquaalert.pages.dev/public/tank/AQ-707)
+
+## Problem, solution and objectives
+
+Periodic manual checks can leave gaps between tank measurements and delay corrective work. AquaAlert brings sensor monitoring, rule-assisted classification, maintenance and resident updates into a tank-level workflow. The objectives are to detect monitored abnormalities, assign and verify corrective work, keep a traceable history and make public status available without staff access.
+
+- Register villages, tanks and devices. Receive authenticated readings with explicit simulation or physical provenance.
+- Route abnormal readings through threshold checks and model inference. Deduplicate active conditions and require fresh recovery evidence.
+- Give Admins registration and verification controls, Operators access to assigned villages, and Workers a scoped task list.
+- Share tank-specific QR links, Hindi/English public status, last measurement time and a feedback form that returns a reference ID.
+
+```mermaid
+flowchart LR
+  W["Wokwi ESP32 · six simulated inputs"] -->|"Verified HTTPS · device-scoped session"| R["Render · Express and Random Forest"]
+  P["React · Cloudflare Pages"] -->|"HTTPS public and staff API"| G["Cloudflare Worker"]
+  G -->|"Authenticated origin request"| R
+  R --> A["MongoDB Atlas"]
+  Q["Permanent tank QR"] --> P
+```
 
 ## Architecture
 
@@ -54,3 +74,18 @@ python -m nbconvert --to notebook --execute --output phase3.executed.ipynb phase
 FastAPI defaults to the paired `models/rf-v2.0.0` export. Set `MODEL_PATH` to an explicit trusted legacy pickle for rollback. The original pickle records scikit-learn 1.9.1 and should be run in a matching environment for rollback. Node preserves the legacy response fields, records the model version, uses a configured threshold as a severity floor and falls back to rules on inference failure. Normal sensor readings do not certify drinking-water safety.
 
 The [JavaScript module](ml-service/models/rf-v2.0.0.mjs) takes the same six finite numeric inputs and returns a class plus raw probabilities in the range 0–1. Node parity matched Python on all 450 CSV rows plus 12 float32 split-boundary probes, with probability tolerance `1e-12`. The module is 61,249 bytes (18,487 gzip). The hosted Node origin runs this export. The Worker only relays HTTPS.
+
+## Final testing and handover
+
+- [Final test report](docs/FINAL_TEST_REPORT.md) and [5–7 minute browser runbook](docs/DEMO_RUNBOOK.md)
+- [Proposed physical device, installation and ₹39,570 estimate](docs/HARDWARE_IMPLEMENTATION.md)
+- [Deployment guide](docs/DEPLOYMENT_GUIDE.md), [user guide](docs/USER_GUIDE.md) and [project handover](docs/PROJECT_HANDOVER.md)
+- [Known limitations](docs/KNOWN_LIMITATIONS.md)
+
+The corrective workflow is open → acknowledged → assigned → in progress → awaiting verification → resolved. The administrator verifies fresh eligible readings before resolution. The public portal displays a general maintenance stage and the latest measurement timestamp.
+
+Future work includes calibrated field validation, a documented measured dataset, and capacity testing before scaling to additional devices and villages.
+
+## Team
+
+MCA capstone, School of Computer Applications, Lovely Professional University. Guide: Dr. Sahil Rampal. Team: Aman Kumar, Anand Raj, Shyam Ji Singh, Subrat Kumar Sahu, Toshal Deshmukh and Tushar Verma.

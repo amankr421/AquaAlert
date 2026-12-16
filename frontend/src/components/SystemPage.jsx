@@ -3,39 +3,39 @@ import { Cpu, Radio, Server, Database, Brain, Monitor, ArrowRight } from "lucide
 import { Importance } from "./Charts";
 import { Badge } from "./UI";
 
-const FLOW = [
-  { icon: Cpu, t: "ESP32 / Wokwi", d: "Simulated sensor input" },
-  { icon: Radio, t: "MQTT broker", d: "Transports sensor packets" },
-  { icon: Server, t: "Node.js + Express", d: "Subscribes, validates, orchestrates" },
-  { icon: Brain, t: "FastAPI + Random Forest", d: "Predicts Good / Moderate / Poor" },
-  { icon: Database, t: "MongoDB", d: "Stores readings & alerts" },
-  { icon: Monitor, t: "React dashboard", d: "Live via Socket.io" },
-];
-
 export default function SystemPage({ health }) {
   const result = useQuery("/model");
   const model = result.data;
   const m = model?.metrics;
+  const hosted = import.meta.env.VITE_LIVE_TRANSPORT === "poll";
+  const flow = [
+    { icon: Cpu, t: "ESP32 / Wokwi", d: "Six monitored inputs" },
+    { icon: Radio, t: hosted ? "Verified HTTPS" : "HTTPS / MQTT", d: hosted ? "Browser Wokwi sends directly to Render" : "HTTPS ingestion and optional local MQTT" },
+    { icon: Server, t: "Node.js + Express", d: "Authenticates and validates sensor packets" },
+    { icon: Brain, t: "Random Forest", d: model?.inferenceRuntime === "embedded-javascript" ? "Embedded in the Node backend" : model ? "Inference via FastAPI" : "Model runtime details load with the model card" },
+    { icon: Database, t: hosted ? "MongoDB Atlas" : "MongoDB", d: "Stores readings and incidents" },
+    { icon: Monitor, t: "React dashboard", d: hosted ? "Updates via authenticated polling" : "Live updates via Socket.IO" },
+  ];
   return (
     <div className="space-y-5">
       <section className="glass p-6">
         <h2 className="font-display font-semibold mb-4">Data pipeline</h2>
         <div className="pipeline-grid">
-          {FLOW.map((f, i) => (
+          {flow.map((f, i) => (
             <div key={f.t} className="pipeline-item">
               <div className="pipeline-node">
                 <f.icon size={20} className="text-blue-700" />
                 <div className="font-semibold text-sm mt-2">{f.t}</div>
                 <div className="text-xs text-white/55 mt-0.5">{f.d}</div>
               </div>
-              {i < FLOW.length - 1 && <ArrowRight size={14} className="pipeline-arrow" aria-hidden="true" />}
+              {i < flow.length - 1 && <ArrowRight size={14} className="pipeline-arrow" aria-hidden="true" />}
             </div>
           ))}
         </div>
         <div className="grid sm:grid-cols-3 gap-3 mt-5 text-sm">
           <Status label="Backend API" ok={!!health} />
-          <Status label="MQTT broker link" ok={health?.mqtt?.connected} extra={health?.mqtt && `${health.mqtt.messages} msgs received`} />
-          <Status label="IoT device" ok={health?.deviceOnline} extra={health?.deviceOnline ? "sending data" : "no recent data"} />
+          {!hosted && <Status label="MQTT broker link" ok={health?.mqtt?.connected} extra={health?.mqtt && `${health.mqtt.messages} msgs received`} />}
+          <Status label="Latest reporting device" ok={health?.deviceOnline} extra={health?.deviceOnline ? "sending data" : "no recent data"} />
         </div>
       </section>
 

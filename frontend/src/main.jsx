@@ -1,9 +1,9 @@
 import React, { Suspense, lazy } from "react";
 import ReactDOM from "react-dom/client";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
-import Landing from "./pages/Landing";
 import "./index.css";
 
+const Landing = lazy(() => import("./pages/Landing"));
 const Workspace = lazy(() => import("./App"));
 const StaffAccounts = lazy(() => import("./pages/StaffAccounts"));
 const Login = lazy(() => import("./pages/LoginPage"));
